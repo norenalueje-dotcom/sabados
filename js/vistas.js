@@ -1,0 +1,129 @@
+// Golf de los sábados · Pantallas
+'use strict';
+/* ---------- vistas ---------- */
+function header(t,sub){return `<header class="hd"><h1>${esc(t)}</h1>${sub?`<p class="lbl">${sub}</p>`:''}<p class="sync" id="sync">${esc(syncTxt())}</p></header>${!writable()?`<div class="warn">Puedes ver todo. Para apuntar resultados, pon el PIN del grupo.<br><button class="btn sm" data-a="tab" data-v="ajustes">Poner el PIN</button></div>`:''}`}
+function vPartidas(){const ps=Object.entries(D.part).sort((a,b)=>(b[1].fecha||'').localeCompare(a[1].fecha||'')||(b[1].creada||0)-(a[1].creada||0));
+  return header(cfg().nombre,`${ps.length} partida${ps.length===1?'':'s'}`)+
+  (writable()?`<button class="btn pri big" data-a="newP">Nueva partida</button>`:'')+
+  (Object.keys(D.jug).length===0&&writable()?`<p class="note">Empieza por añadir a los jugadores del grupo en <b>Jugadores</b>, con su hándicap.</p>`:'')+
+  (ps.length?`<ul class="list">${ps.map(([id,P])=>{const c=course(P.courseId),s=P.sum;let win='';
+    if(s&&s.res){const arr=(P.players||[]).map(p=>({p,r:s.res[p.id]})).filter(x=>x.r);if(arr.length){arr.sort((a,b)=>s.ptsOk&&b.r.pts!==a.r.pts?b.r.pts-a.r.pts:b.r.sb-a.r.sb);win=`${esc(arr[0].p.n)} · ${s.ptsOk?ptsTxt(arr[0].r.pts)+' pts':arr[0].r.sb+' stb'}`}}
+    return `<li><button class="item" data-a="openP" data-id="${esc(id)}"><b>${esc(fdate(P.fecha))}</b><small>${esc(c?c.name:'Campo')} · ${(P.players||[]).map(p=>esc(p.n)).join(', ')}</small><span class="r">${win?`<small>${s&&s.full?'Ganador':'Va ganando'}</small>${win}`:'<small>Sin empezar</small>'}</span></button></li>`}).join('')}</ul>`
+  :`<p class="note">Todavía no hay partidas. ${writable()?'Pulsa «Nueva partida» el sábado al llegar al campo.':''}</p>`)}
+
+function vNew(){const F=S.form,c=course(F.courseId);const js=Object.entries(D.jug).filter(([,j])=>!j.arch).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));const t=cfg();
+  const n=F.players.length,table=(t.tabla||{})[String(n)];
+  return `<header class="hd"><button class="btn ghost sm" data-a="cancelNew" style="justify-self:start">‹ Partidas</button><h1>Nueva partida</h1></header>
+  <section class="card"><div class="grid2"><label class="f">Fecha<input class="in" type="date" data-nf="fecha" value="${esc(F.fecha)}"></label>
+   <label class="f">Campo<select class="in" data-nf="courseId">${COURSES.map(x=>`<option value="${esc(x.id)}"${x.id===F.courseId?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+   <div class="f"><span class="lbl">Hoyos</span><div class="seg">${[['ida','Ida · 1-9'],['vuelta','Vuelta · 10-18'],['18','18 hoyos']].map(([v,l])=>`<button data-a="nine" data-v="${v}" aria-pressed="${F.nine===v}">${l}</button>`).join('')}</div></div>
+   <label class="f">Barras para todos<select class="in" data-nf="tee">${c.tees.map(x=>`<option${x.name===F.tee?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label></section>
+  <section class="card"><h2>¿Quién juega?</h2>
+   ${js.length?`<div class="chips">${js.map(([id,j])=>`<button class="chip" data-a="togP" data-id="${esc(id)}" aria-pressed="${F.players.some(p=>p.id===id)}">${esc(j.n)}</button>`).join('')}</div>`:'<p class="hint">Aún no hay jugadores guardados. Añádelos aquí abajo.</p>'}
+   ${S.newJ?vNewJ('np'):`<button class="btn sm" data-a="newJ" style="justify-self:start">+ Jugador nuevo</button>`}
+   ${n?`<div>${F.players.map((p,i)=>{const auto=hjCalc(p.hi,c,p.tee,p.sx,t.pct,F.nine!=='18');const jj=D.jug[p.id]||{};return `<div class="prow2"><div class="nm"><b>${esc(p.n)}</b><small>${F.nine!=='18'?`<span class="rcv">${(()=>{const hj=p.hjMan!=null?p.hjMan:auto;return hj==null?'':'Recibe '+rcvIn(c,hj,holesOf({nine:F.nine},c))+' en esta vuelta · '})()}</span>`:''}Hcp ${esc(hcpNote(jj))}${jj.lic?` · <a href="https://rfegolf.es/aprende-mejora/consulta-handicap" target="_blank" rel="noopener">RFEG</a>`:''}</small></div>
+     <label class="f tee">Barras<select class="in" data-pf="${i}.tee">${c.tees.map(x=>`<option${x.name===p.tee?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+     <label class="f">Hándicap<input class="in num" inputmode="decimal" data-pf="${i}.hi" value="${esc(p.hi==null?'':fmtHi(p.hi))}"></label>
+     <label class="f">${F.nine==='18'?'De juego':'De juego 18 h'}<input class="in num" inputmode="numeric" data-pf="${i}.hj" value="${esc(p.hjMan!=null?fmtHj(p.hjMan):'')}" placeholder="${esc(auto==null?'–':fmtHj(auto))}"></label></div>`}).join('')}</div>
+     <p class="hint">Revisa el hándicap de cada uno: si lo cambias aquí, queda guardado para las siguientes. El de juego sale solo con las barras y el ${t.pct}% del hándicap; escribe otro número si queréis jugar con otro.${F.nine!=='18'?' En 9 hoyos se usa el de juego de 18 y cada uno recibe los golpes que le tocan en esos hoyos según el hándicap de cada hoyo.':''}</p>`:''}
+  </section>
+  <section class="card"><h2>Puntos</h2><p>${n?(table&&table.length===n?`Con ${n} jugadores se reparten <b>${table.reduce((a,b)=>a+b,0)} puntos</b> (${table.join('-')}) ${t.rep==='hoyo'?'en cada hoyo':'en la partida'}, según ${t.rep==='hoyo'?(t.med==='bruto'?'los golpes brutos':'los golpes netos'):({stb:'los puntos Stableford',neto:'los golpes netos',bruto:'los golpes brutos'}[t.med])}.`:`Con ${n} jugadores no hay reparto de puntos configurado: se ordena por Stableford. Puedes cambiarlo en Ajustes.`):'Elige a los jugadores.'}</p></section>
+  <button class="btn pri big" data-a="createP"${n<1?' disabled':''}>Empezar partida</button>`}
+function vNewJ(ctx){const J=S.newJ;return `<div class="card" style="background:var(--soft)"><h3>${S.editJ?'Editar jugador':'Jugador nuevo'}</h3>
+  <label class="f">Nombre<input class="in" data-jf="n" value="${esc(J.n)}" maxlength="40" autocomplete="off"></label>
+  <div class="grid2"><label class="f">Licencia RFEG (opcional)<input class="in" data-jf="lic" value="${esc(J.lic||'')}" inputmode="text" maxlength="20" autocomplete="off"></label><div class="f" style="align-self:end"><a class="btn" href="https://rfegolf.es/aprende-mejora/consulta-handicap" target="_blank" rel="noopener">Ver hándicap en la RFEG ↗</a></div></div>
+  <div class="grid2"><label class="f">Hándicap<input class="in num" inputmode="decimal" data-jf="hi" value="${esc(J.hi)}" placeholder="18,4"></label>
+  <label class="f">Juega como<select class="in" data-jf="sx"><option value="M"${J.sx!=='F'?' selected':''}>Hombre</option><option value="F"${J.sx==='F'?' selected':''}>Mujer</option></select></label></div>
+  <div class="row"><button class="btn pri" data-a="saveJ" data-ctx="${ctx}">Guardar</button><button class="btn" data-a="cancelJ">Cancelar</button>${S.editJ?`<button class="btn danger" data-a="archJ">Quitar del grupo</button>`:''}</div></div>`}
+
+function vPartida(){const C=calc(S.pid);if(!C)return header('Partida')+'<p class="note">No encuentro esta partida.</p><button class="btn" data-a="back">‹ Partidas</button>';
+  const{P,c}=C;return `<header class="hd"><div class="row" style="justify-content:space-between"><button class="btn ghost sm" data-a="back">‹ Partidas</button>${writable()?'<button class="btn sm danger" data-a="delP">Borrar partida</button>':''}</div><h1>${esc(c.name)}</h1><p class="lbl">${esc(fdate(P.fecha))} · ${esc(nineTxt(P))} · ${P.players.length} jugadores</p><p class="sync" id="sync">${esc(syncTxt())}</p></header>
+  ${!writable()?`<div class="warn">Puedes ver todo. Para apuntar resultados, pon el PIN del grupo.<br><button class="btn sm" data-a="tab" data-v="ajustes">Poner el PIN</button></div>`:''}
+  <div class="seg">${[['hoyo','Hoyo a hoyo'],['tarjeta','Tarjeta'],['res','Resultado']].map(([v,l])=>`<button data-a="ptab" data-v="${v}" aria-pressed="${S.ptab===v}">${l}</button>`).join('')}</div>
+  ${S.ptab==='hoyo'?vHole(C):S.ptab==='tarjeta'?vCard(C):vRes(C)}`}
+function board(C){const sb=C.order.map(i=>C.R[i]);return `<div class="board">${sb.map((r,k)=>`<div class="brow"><span class="pos">${k+1}</span><span class="nm">${esc(r.p.n)}</span><span class="pt">${C.ptsOk?ptsTxt(r.pts)+' <small class="th">pts</small>':''}</span><span class="pt">${r.sb} <small class="th">stb${r.n<C.nh?' · '+r.n+' h':''}</small></span></div>`).join('')}</div>`}
+function vHole(C){const{P,c,nh}=C,HL=C.H,h=HL.includes(S.hole)?S.hole:HL[0],k=HL.indexOf(h),H=c.holes[h-1],ed=writable();
+  const tees=[...new Set(P.players.map(p=>p.tee))];const m=tees.map(t=>{const x=c.tees.find(y=>y.name===t);return x&&x.m?`${x.m[h-1]} m${tees.length>1?' ('+t+')':''}`:''}).filter(Boolean).join(' · ');
+  return `<div class="holes" role="group" aria-label="Hoyos">${HL.map(n=>`<button class="hc${n===h?' on':''}${C.R.every(r=>r.hs[n-1])?' done':''}" data-a="hole" data-n="${n}" aria-label="Hoyo ${n}${C.R.every(r=>r.hs[n-1])?', apuntado':''}">${n}</button>`).join('')}</div>
+  <section class="card"><div class="hinfo"><h2>Hoyo ${h}</h2><span>Par <b>${H.par}</b></span><span>Hcp <b>${H.hcp}</b></span>${m?`<span>${esc(m)}</span>`:''}</div>
+  ${C.R.map((r,i)=>{const g=gOf(S.pid,r.p.id,h),res=r.hs[h-1],s=r.st[h-1];
+    return `<div class="prow"><div class="pname"><b>${esc(r.p.n)}</b><small>HJ ${esc(fmtHj(r.p.hj))}${s>0?` · recibe <span class="dots" aria-label="${s} golpe${s>1?'s':''}">${'●'.repeat(s)}</span>`:s<0?` · da ${-s}`:''}</small></div>
+     <div class="stepper">${ed?`<button class="step" data-a="g" data-j="${esc(r.p.id)}" data-v="-1" aria-label="${esc(r.p.n)}: un golpe menos">−</button>`:''}<span class="val${g==null?' mut':''}" aria-label="${esc(r.p.n)}: ${g==null?'sin apuntar':g==='X'?'rayado':g+' golpes'}">${g==null?'–':g==='X'?'X':g}</span>${ed?`<button class="step" data-a="g" data-j="${esc(r.p.id)}" data-v="1" aria-label="${esc(r.p.n)}: un golpe más">+</button>`:''}</div>
+     <div class="pres">${res?`<span>${res.x?'Rayado':`Neto <b>${res.net}</b>`}</span><span><b>${res.stb}</b> stb</span>${res.pts!=null&&C.rep==='hoyo'?`<span><b>${ptsTxt(res.pts)}</b> pts</span>`:''}`:`<span>${ed?'Toca + para apuntar (empieza en el par)':'Sin apuntar'}</span>`}
+      ${ed?`<button class="lnk" data-a="gx" data-j="${esc(r.p.id)}">${g==='X'?'Quitar rayado':g!=null?'Borrar / rayar':'Rayar'}</button>`:''}</div></div>`}).join('')}
+  </section>
+  <div class="grid2">${k>0?`<button class="btn big" data-a="hole" data-n="${HL[k-1]}">‹ Hoyo ${HL[k-1]}</button>`:'<span></span>'}${k<HL.length-1?`<button class="btn pri big" data-a="hole" data-n="${HL[k+1]}">Hoyo ${HL[k+1]} ›</button>`:`<button class="btn pri big" data-a="ptab" data-v="res">Ver resultado</button>`}</div>
+  <section class="card"><h2>Clasificación</h2>${board(C)}</section>`}
+function vCard(C){const{c,nh,R}=C,HL=C.H;const sub=(a,b,lab)=>`<tr class="sub"><td class="l">${lab}</td><td>${c.holes.slice(a,b).reduce((s,h)=>s+h.par,0)}</td>${R.map(r=>{const hs=r.hs.slice(a,b);return `<td>${hs.some(Boolean)?hs.reduce((s,x)=>s+(x?x.gross:0),0):''}</td>`}).join('')}</tr>`;
+  const rows=i=>`<tr><td class="l"><button class="sortb" data-a="hole2" data-n="${i+1}" aria-label="Ir al hoyo ${i+1}">${i+1}</button></td><td>${c.holes[i].par}</td>${R.map(r=>`<td>${badge(r.hs[i])}</td>`).join('')}</tr>`;
+  const idx=HL.map(n=>n-1),ida=idx.filter(i=>i<9),vta=idx.filter(i=>i>=9);
+  return `<section class="card"><div class="scroll"><table class="tbl"><thead><tr><th class="l">Hoyo</th><th>Par</th>${R.map(r=>`<th class="nm">${esc(r.p.n)}</th>`).join('')}</tr></thead><tbody>
+  ${ida.length?ida.map(rows).join('')+sub(0,9,'Ida'):''}${vta.length?vta.map(rows).join('')+sub(9,c.holes.length,'Vuelta'):''}</tbody>
+  <tfoot><tr><td class="l">Bruto</td><td>${HL.reduce((a,n)=>a+c.holes[n-1].par,0)}</td>${R.map(r=>`<td>${r.n?r.br:''}</td>`).join('')}</tr><tr><td class="l">Neto</td><td></td>${R.map(r=>`<td>${r.n?r.ne:''}</td>`).join('')}</tr><tr><td class="l">Stableford</td><td></td>${R.map(r=>`<td>${r.n?r.sb:''}</td>`).join('')}</tr>${C.ptsOk?`<tr><td class="l">Puntos</td><td></td>${R.map(r=>`<td>${ptsTxt(r.pts)}</td>`).join('')}</tr>`:''}</tfoot></table></div>
+  <p class="hint">Círculo: birdie (doble, eagle). Cuadrado: bogey (doble, doble bogey; relleno, triple o más). X: rayado.</p></section>`}
+function vRes(C){const{R,order,full}=C,ed=writable();const top=R[order[0]];
+  const tb=C.table;const how=tb&&tb.length===R.length?`Reparto ${tb.join('-')} ${C.rep==='hoyo'?'por hoyo, con '+(C.med==='bruto'?'golpes brutos':'golpes netos'):'en la partida, por '+({stb:'Stableford',neto:'golpes netos',bruto:'golpes brutos'}[C.med])}. Empates: se suman los puntos de los puestos empatados y se reparten a partes iguales.`:'Sin reparto de puntos para este número de jugadores: orden por Stableford.';
+  return `<section class="card">${top&&top.n?`<p class="win">${full?'Gana':'Va ganando'} ${esc(top.p.n)}</p>`:''}${!full?`<p class="hint">Provisional: ${C.rep==='partida'&&C.ptsOk?'los puntos se calculan con los hoyos que han apuntado todos':'faltan hoyos por apuntar'}.</p>`:''}
+  <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Jugador</th><th>HJ${C.P.nine?' 18 h':''}</th><th>Recibe</th><th>Bruto</th><th>Neto</th><th>Stb</th>${C.ptsOk?'<th>Puntos</th>':''}</tr></thead>
+  <tbody>${order.map((i,k)=>{const r=R[i];return `<tr><td>${k+1}</td><td class="l nm">${esc(r.p.n)}</td><td>${esc(fmtHj(r.p.hj))}</td><td>${C.H.reduce((a,h)=>a+r.st[h-1],0)}</td><td>${r.n?r.br:'–'}</td><td>${r.n?r.ne:'–'}</td><td><b>${r.n?r.sb:'–'}</b></td>${C.ptsOk?`<td><b>${ptsTxt(r.pts)}</b></td>`:''}</tr>`}).join('')}</tbody></table></div>
+  <p class="hint">${esc(how)}</p></section>
+  ${ed?`<section class="card"><button class="btn" data-a="pedit" aria-expanded="${S.pedit}" style="justify-self:start">${S.pedit?'Cerrar ajustes de la partida':'Ajustes de esta partida'}</button>${S.pedit?vPEdit(C):''}</section>`:''}`}
+function vPEdit(C){const{P,c}=C;return `<p class="hint">Cambia el hándicap de juego (de 18 hoyos) de alguien o cómo se reparten los puntos solo en esta partida.</p>
+  ${P.players.map((p,i)=>`<div class="prow2" style="grid-template-columns:minmax(0,1fr) 90px"><div class="nm"><b>${esc(p.n)}</b><small>${esc(p.tee)} · hándicap ${esc(fmtHi(p.hi))}</small></div><label class="f">De juego<input class="in num" inputmode="numeric" data-ph="${i}" value="${esc(fmtHj(p.hj))}"></label></div>`).join('')}
+  <label class="f">Reparto en esta partida<select class="in" data-pp="rep"><option value="partida"${(P.rep||cfg().rep)==='partida'?' selected':''}>Por partida</option><option value="hoyo"${(P.rep||cfg().rep)==='hoyo'?' selected':''}>Por hoyo</option></select></label>
+  <label class="f">Se compara por<select class="in" data-pp="med">${[['stb','Stableford (neto)'],['neto','Golpes netos'],['bruto','Golpes brutos']].map(([v,l])=>`<option value="${v}"${(P.med||cfg().med)===v?' selected':''}>${l}</option>`).join('')}</select></label>
+`}
+
+function seasonData(year){const out={},lens={};const parts=Object.entries(D.part).filter(([,P])=>(P.fecha||'').startsWith(String(year)));
+  parts.forEach(([pid,P])=>{let s=P.sum;if(D.cards[pid]){const C=calc(pid);if(C)s=summary(C)}if(!s||!s.res)return;
+    const ids=(P.players||[]).map(p=>p.id).filter(id=>s.res[id]&&s.res[id].n>0);if(!ids.length)return;lens[s.nh]=(lens[s.nh]||0)+1;
+    const best=s.ptsOk?Math.max(...ids.map(id=>s.res[id].pts??-1)):Math.max(...ids.map(id=>s.res[id].sb));
+    (P.players||[]).forEach(p=>{const r=s.res[p.id];if(!r||!r.n)return;const o=out[p.id]||(out[p.id]={id:p.id,n:p.n,pj:0,pts:0,wins:0,sb18:[],ne18:[],c:[0,0,0,0,0],holes:0,pp:[[0,0],[0,0],[0,0]],games:[]});
+      o.n=(D.jug[p.id]&&D.jug[p.id].n)||p.n;o.pj++;o.pts+=r.pts||0;if((s.ptsOk?r.pts:r.sb)===best)o.wins++;if(r.n===s.nh){o.sb18.push({v:r.sb,n:s.nh});o.ne18.push(r.ne)}
+      r.c.forEach((v,i)=>o.c[i]+=v);o.holes+=r.n;r.pp.forEach((v,i)=>{o.pp[i][0]+=v[0];o.pp[i][1]+=v[1]});o.games.push({pid,fecha:P.fecha,campo:(course(P.courseId)||{}).name,sb:r.sb,nh:s.nh,pts:s.ptsOk?r.pts:null,full:r.n===s.nh,win:(s.ptsOk?r.pts:r.sb)===best})})});
+  const L=+(Object.entries(lens).sort((a,b)=>b[1]-a[1])[0]||[18])[0];Object.values(out).forEach(o=>{o.L=L;o.sbN=o.sb18.map(x=>x.v*L/x.n)});return Object.values(out)}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function vLiga(){const years=[...new Set(Object.values(D.part).map(P=>(P.fecha||'').slice(0,4)).filter(Boolean))].sort().reverse();const y=S.season||years[0]||String(new Date().getFullYear());
+  const L=seasonData(y);const k=S.sort;const val=o=>k==='pts'?o.pts:k==='wins'?o.wins:k==='sb'?(avg(o.sbN)??-1):k==='pj'?o.pj:o.pts;
+  L.sort((a,b)=>val(b)-val(a)||b.pts-a.pts||b.wins-a.wins);
+  if(S.player){const o=L.find(x=>x.id===S.player);if(o)return vPlayer(o,y)}
+  return header('Liga',`Temporada ${esc(y)}`)+(years.length>1?`<div class="chips">${years.map(v=>`<button class="chip" data-a="season" data-v="${v}" aria-pressed="${v===y}">${v}</button>`).join('')}</div>`:'')+
+  (L.length?`<section class="card"><div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Jugador</th>${[['pj','PJ'],['pts','Puntos'],['wins','Victorias'],['sb',`Stb medio${L.length&&L[0].L!==18?' (9 h)':''}`]].map(([v,l])=>`<th><button class="sortb" data-a="sort" data-v="${v}" aria-pressed="${k===v}">${l}</button></th>`).join('')}</tr></thead>
+   <tbody>${L.map((o,i)=>`<tr><td>${i+1}</td><td class="l nm"><button class="sortb" data-a="player" data-id="${esc(o.id)}" style="text-decoration:underline">${esc(o.n)}</button></td><td>${o.pj}</td><td><b>${ptsTxt(o.pts)}</b></td><td>${o.wins}</td><td>${dec(avg(o.sbN))}</td></tr>`).join('')}</tbody></table></div>
+   <p class="hint">Toca un nombre para ver sus estadísticas. Toca una columna para ordenar. Stb medio cuenta solo partidas completas; si mezcláis 9 y 18 hoyos, se pasa todo a la medida más habitual.</p></section>`:'<p class="note">Cuando juguéis partidas, aquí sale la clasificación de la temporada.</p>')}
+function vPlayer(o,y){const per18=v=>o.holes?dec(v/o.holes*18):'–';const pa=i=>o.pp[i][1]?dec(o.pp[i][0]/o.pp[i][1],2):'–';
+  return `<header class="hd"><button class="btn ghost sm" data-a="player" data-id="" style="justify-self:start">‹ Liga</button><h1>${esc(o.n)}</h1><p class="lbl">Temporada ${esc(y)} · ${o.pj} partida${o.pj===1?'':'s'}</p></header>
+  <div class="kpis"><div class="kpi"><span>Puntos</span><b>${ptsTxt(o.pts)}</b></div><div class="kpi"><span>Victorias</span><b>${o.wins}</b></div><div class="kpi"><span>Stableford medio${o.L!==18?' (9 h)':''}</span><b>${dec(avg(o.sbN))}</b></div><div class="kpi"><span>Mejor Stableford${o.L!==18?' (9 h)':''}</span><b>${o.sbN.length?dec(Math.max(...o.sbN)):'–'}</b></div></div>
+  <section class="card"><h2>Por cada 18 hoyos</h2><div class="kpis">${[['Birdies o mejor',o.c[0]+o.c[1],'var(--r-bi)'],['Pares',o.c[2],'var(--ink)'],['Bogeys',o.c[3],'var(--r-bo)'],['Dobles o peor',o.c[4],'var(--r-db)']].map(([l,v,col])=>`<div class="kpi"><span>${l}</span><b style="color:${col}">${per18(v)}</b></div>`).join('')}</div>
+   <p class="lbl">Media de golpes: par 3 <b>${pa(0)}</b> · par 4 <b>${pa(1)}</b> · par 5 <b>${pa(2)}</b></p></section>
+  <section class="card"><h2>Partidas</h2><ul class="list">${o.games.sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).map(g=>`<li><button class="item" data-a="openP" data-id="${esc(g.pid)}"><b>${esc(fdate(g.fecha))}</b><small>${esc(g.campo||'')}${g.nh?' · '+g.nh+' h':''}${g.full?'':' · incompleta'}${g.win?' · ganó':''}</small><span class="r">${g.pts!=null?ptsTxt(g.pts)+' pts':''}<small>${g.sb} stb</small></span></button></li>`).join('')}</ul></section>`}
+function vJug(){const js=Object.entries(D.jug).filter(([,j])=>!j.arch).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));const ed=writable();
+  return header('Jugadores',`${js.length} en el grupo`)+(S.newJ?vNewJ('jug'):'')+
+  (js.length?`<ul class="list">${js.map(([id,j])=>`<li><button class="item" data-a="${ed?'editJ':'noop'}" data-id="${esc(id)}"><b>${esc(j.n)}</b><small>Hándicap ${esc(fmtHi(j.hi))} (${esc(hcpNote(j))}) · ${j.lic?'licencia '+esc(j.lic):'sin licencia'}</small>${ed?'<span class="r"><small>Editar</small></span>':''}</button></li>`).join('')}</ul>`:'<p class="note">Aún no hay jugadores.</p>')+
+  (ed&&!S.newJ?`<button class="btn pri big" data-a="newJ">+ Añadir jugador</button>`:'')+`<p class="hint">El hándicap que se ponga al crear una partida queda guardado para la siguiente. Para comprobarlo, el botón «Ver hándicap en la RFEG» de cada jugador abre el buscador oficial. Las partidas ya jugadas guardan el que tenían.</p>`}
+function vAjustes(){const t=cfg(),ed=writable(),dis=ed?'':' disabled';
+  const pinCard=`<section class="card"><h2>PIN del grupo</h2>${writable()?`<p class="pinok">✓ Este móvil puede apuntar resultados.</p><button class="btn sm" data-a="pinForget" style="justify-self:start">Olvidar el PIN en este móvil</button>`:`<p class="lbl">Con el PIN, este móvil puede apuntar resultados y cambiar jugadores y ajustes.</p><div class="row"><input class="in" id="pinIn" type="password" autocomplete="off" placeholder="PIN" style="max-width:220px"><button class="btn pri" data-a="pinOk"${S.pinBusy?' disabled':''}>${S.pinBusy?'Comprobando…':'Entrar'}</button></div>${S.pinMsg?`<p class="warn" role="alert">${esc(S.pinMsg)}</p>`:''}`}</section>`;
+  return header('Ajustes')+pinCard+`<section class="card"><label class="f">Nombre del grupo<input class="in" data-cf="nombre" value="${esc(t.nombre)}" maxlength="50"${dis}></label>
+  <label class="f">Porcentaje del hándicap<select class="in" data-cf="pct"${dis}>${[100,95,90,85,80,75].map(v=>`<option value="${v}"${t.pct===v?' selected':''}>${v}%</option>`).join('')}</select></label></section>
+  <section class="card"><h2>Reparto de puntos</h2>
+   <label class="f">Cuándo se reparten<select class="in" data-cf="rep"${dis}><option value="partida"${t.rep==='partida'?' selected':''}>Por partida (al final)</option><option value="hoyo"${t.rep==='hoyo'?' selected':''}>En cada hoyo</option></select></label>
+   <label class="f">Se compara por<select class="in" data-cf="med"${dis}>${[['stb','Stableford (neto)'],['neto','Golpes netos'],['bruto','Golpes brutos']].map(([v,l])=>`<option value="${v}"${t.med===v?' selected':''}>${l}</option>`).join('')}</select></label>
+   <p class="lbl">Puntos por puesto, del primero al último (separados por comas). Vacío: sin reparto.</p>
+   ${[2,3,4,5,6].map(n=>`<label class="f">${n} jugadores<input class="in" data-tab="${n}" value="${esc(((t.tabla||{})[n]||[]).join(', '))}" placeholder="sin reparto"${dis}></label>`).join('')}
+   <p class="hint">Empates: se suman los puntos de los puestos empatados y se reparten. Con 4-2-0: empate arriba 3-3-0, empate abajo 4-1-1, los tres iguales 2-2-2.</p></section>
+  <section class="card"><h2>Compartir con el grupo</h2><p>Manda el enlace de esta página a quien quieras: cualquiera puede ver partidas y liga sin cuenta. Para apuntar hace falta el PIN del grupo, que solo se pone una vez en cada móvil.</p></section>
+  <section class="card"><h2>Copia de seguridad</h2><p class="lbl">Descarga todas las partidas, jugadores y ajustes en un archivo. Guárdalo de vez en cuando.</p><button class="btn" data-a="backup" style="justify-self:start">Descargar copia</button></section>`}
+
+function render(){const y=window.scrollY;const v=S.view;const app=$('#app');
+  app.innerHTML=v==='partidas'?(S.form?vNew():S.pid?vPartida():vPartidas()):v==='liga'?vLiga():v==='jugadores'?vJug():vAjustes();
+  $('#tabs').innerHTML=[['partidas','Partidas'],['liga','Liga'],['jugadores','Jugadores'],['ajustes','Ajustes']].map(([k,l])=>`<button data-a="tab" data-v="${k}"${k===v?' aria-current="page"':''}>${l}</button>`).join('');
+  $('#modal').innerHTML=S.confirm?`<div class="mbox"><div role="dialog" aria-modal="true" aria-label="Confirmar"><p>${esc(S.confirm.t)}</p><div class="row"><button class="btn" data-a="no">Cancelar</button>${S.confirm.ok2?`<button class="btn" data-a="yes2">${esc(S.confirm.ok2)}</button>`:''}<button class="btn danger" data-a="yes">${esc(S.confirm.ok)}</button></div></div></div>`:'';
+  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
+  const strip=app.querySelector('.holes'),on=strip&&strip.querySelector('.hc.on');if(on){const a=strip.getBoundingClientRect(),b=on.getBoundingClientRect();strip.scrollLeft+=(b.left+b.width/2)-(a.left+a.width/2)}
+  if(S.pid&&D.part[S.pid])syncSummary(S.pid)}
+/* No repintar mientras hay un dedo en la pantalla: así no se pierde un toque cuando llegan datos de otro móvil */
+let PTR=false,PEND=false;
+document.addEventListener('pointerdown',()=>{PTR=true},true);
+document.addEventListener('pointerup',()=>{PTR=false;if(PEND){PEND=false;setTimeout(softRender,0)}},true);
+document.addEventListener('pointercancel',()=>{PTR=false},true);
+function softRender(){if(PTR){PEND=true;return}const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&a.closest('#app'))return;render()}

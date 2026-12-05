@@ -1,0 +1,75 @@
+// Golf de los sábados · Botones y formularios
+'use strict';
+/* ---------- acciones ---------- */
+function newForm(){const last=Object.values(D.part).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0];const cid=last&&course(last.courseId)?last.courseId:COURSES[0].id;const c=course(cid);
+  const tee=last&&c.tees.some(t=>t.name===last.tee)?last.tee:(c.tees.find(t=>t.name==='Amarillas')||c.tees[0]).name;return{fecha:today(),courseId:cid,tee,nine:last?(last.nine||'18'):'ida',players:[]}}
+function addFormPlayer(id){const j=D.jug[id];if(!j)return;const F=S.form;if(F.players.some(p=>p.id===id))return;F.players.push({id,n:j.n,hi:j.hi??null,sx:j.sx||'M',tee:j.tee&&course(F.courseId).tees.some(t=>t.name===j.tee)?j.tee:F.tee,hjMan:null})}
+function setScore(jid,delta){const P=D.part[S.pid];if(!P)return;const c=course(P.courseId),h=S.hole,par=c.holes[h-1].par;
+  const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[jid]||(cs[jid]={g:{}});cd.g=Object.assign({},cd.g);let g=cd.g[h];
+  if(g==null||g==='X')g=delta>0?par:par-1;else g=Math.max(1,Math.min(15,g+delta));cd.g[h]=g;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${jid}`,{g:cd.g,updatedAt:cd.updatedAt})}
+function act(a,d){switch(a){
+  case 'tab':S.view=d.v;S.pid=null;S.form=null;S.player=null;S.newJ=null;S.editJ=null;render();window.scrollTo(0,0);return;
+  case 'newP':S.form=newForm();S.newJ=null;render();window.scrollTo(0,0);return;
+  case 'cancelNew':S.form=null;S.newJ=null;break;
+  case 'nine':S.form.nine=d.v;break;
+  case 'togP':{const F=S.form,i=F.players.findIndex(p=>p.id===d.id);if(i>=0)F.players.splice(i,1);else addFormPlayer(d.id);break}
+  case 'newJ':S.newJ={n:'',hi:'',sx:'M',lic:''};S.editJ=null;break;
+  case 'editJ':{const j=D.jug[d.id];if(!j)return;S.editJ=d.id;S.newJ={n:j.n,hi:j.hi==null?'':fmtHi(j.hi),sx:j.sx||'M',lic:j.lic||''};render();window.scrollTo(0,0);return}
+  case 'cancelJ':S.newJ=null;S.editJ=null;break;
+  case 'saveJ':{const J=S.newJ;const n=(J.n||'').trim();if(!n){alert('Escribe el nombre.');return}const id=S.editJ||uid();const prev=D.jug[id]||{};
+    const hi=parseNum(J.hi);const j=Object.assign({},prev,{n,hi,sx:J.sx==='F'?'F':'M',lic:(J.lic||'').trim().toUpperCase()||null,updatedAt:Date.now()},prev.hi!==hi||!prev.hiAt?{hiAt:today(),hiSrc:'manual',hiChk:null}:{});D.jug[id]=j;put('jugadores/'+id,j);
+    if(d.ctx==='np'&&S.form)addFormPlayer(id);S.newJ=null;S.editJ=null;break}
+  case 'archJ':S.confirm={t:'¿Quitar a este jugador del grupo? Sus partidas jugadas se mantienen.',ok:'Quitar',a:'archJ2',id:S.editJ};break;
+  case 'createP':{const F=S.form,c=course(F.courseId),t=cfg();if(!F.players.length)return;const id=F.fecha.replace(/-/g,'')+'-'+uid().slice(-5);
+    const P={fecha:F.fecha,courseId:F.courseId,tee:F.tee,pct:t.pct,rep:t.rep,med:t.med,tabla:t.tabla,creada:Date.now(),
+      nine:F.nine==='18'?null:F.nine,players:F.players.map(p=>({id:p.id,n:p.n,hi:p.hi,sx:p.sx,tee:p.tee,hj:p.hjMan!=null?p.hjMan:hjCalc(p.hi,c,p.tee,p.sx,t.pct)}))};
+    D.part[id]=P;D.cards[id]={};put('partidas/'+id,P);
+    F.players.forEach(p=>{const j=D.jug[p.id];if(j&&(j.hi!==p.hi||j.tee!==p.tee)){const nj=Object.assign({},j,{hi:p.hi,tee:p.tee,updatedAt:Date.now()},j.hi!==p.hi?{hiAt:today(),hiSrc:'manual',hiChk:null}:{});D.jug[p.id]=nj;put('jugadores/'+p.id,nj)}});
+    S.form=null;openP(id);return}
+  case 'openP':S.view='partidas';S.player=null;openP(d.id);return;
+  case 'back':S.pid=null;S.pedit=false;render();window.scrollTo(0,0);return;
+  case 'ptab':S.ptab=d.v;render();window.scrollTo(0,0);return;
+  case 'hole':S.hole=+d.n;render();window.scrollTo(0,0);return;
+  case 'hole2':S.hole=+d.n;S.ptab='hoyo';render();window.scrollTo(0,0);return;
+  case 'g':if(!writable())return;setScore(d.j,Number(d.v));break;
+  case 'gx':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);const g=cd.g[S.hole];
+    if(g==null)cd.g[S.hole]='X';else if(g==='X')delete cd.g[S.hole];else{S.confirm={t:'¿Borrar el resultado de este hoyo o rayarlo (0 puntos)?',ok:'Rayar',ok2:'Borrar',a:'gx2',j:d.j};render();return}
+    cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,{g:cd.g,updatedAt:cd.updatedAt});break}
+  case 'pedit':S.pedit=!S.pedit;break;
+  case 'delP':S.confirm={t:'¿Borrar esta partida y sus tarjetas? No se puede deshacer.',ok:'Borrar',a:'delP2',id:S.pid};break;
+  case 'season':S.season=d.v;break;
+  case 'sort':S.sort=d.v;break;
+  case 'player':S.player=d.id||null;render();window.scrollTo(0,0);return;
+  case 'no':S.confirm=null;break;
+  case 'yes2':{const C=S.confirm;S.confirm=null;if(C&&C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,{g:cd.g,updatedAt:cd.updatedAt})}break}
+  case 'yes':{const C=S.confirm;S.confirm=null;if(!C)break;
+    if(C.a==='archJ2'){const j=D.jug[C.id];if(j){const nj=Object.assign({},j,{arch:true,updatedAt:Date.now()});D.jug[C.id]=nj;put('jugadores/'+C.id,nj)}S.newJ=null;S.editJ=null}
+    else if(C.a==='delP2'){const P=D.part[C.id];if(P)(P.players||[]).forEach(p=>del(`partidas/${C.id}/tarjetas/${p.id}`));delete D.part[C.id];delete D.cards[C.id];del('partidas/'+C.id);S.pid=null;S.pedit=false}
+    else if(C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g,{[S.hole]:'X'});cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,{g:cd.g,updatedAt:cd.updatedAt})}
+    break}
+  case 'noop':return;
+  case 'pinOk':{const v=($('#pinIn')||{}).value||'';if(!v.trim()){S.pinMsg='Escribe el PIN.';break}if(!store){S.pinMsg='Sin conexión: prueba cuando tengas cobertura.';break}
+    S.pinBusy=true;S.pinMsg='';render();store.checkPin(v.trim()).then(ok=>{S.pinBusy=false;if(ok){store.pin.set(v.trim());canWrite=true;readOnly=false;S.pinMsg='';setSync('ok')}else S.pinMsg='Ese PIN no es correcto.';render()}).catch(()=>{S.pinBusy=false;S.pinMsg='No se ha podido comprobar. Revisa la conexión.';render()});return}
+  case 'pinForget':if(store)store.pin.clear();canWrite=false;break;
+  case 'backup':{const blob=new Blob([JSON.stringify({app:'golf-sabados',exportada:new Date().toISOString(),config:D.cfg,jugadores:D.jug,partidas:D.part,tarjetas:D.cards},null,1)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='golf-sabados-copia-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}
+  default:return}
+  render()}
+function openP(id){S.pid=id;S.ptab='hoyo';S.pedit=false;const C=calc(id);if(C){let h=C.H[0];for(let i=0;i<C.H.length;i++){if(C.R.every(r=>r.hs[C.H[i]-1]))h=C.H[Math.min(C.H.length-1,i+1)];else break}S.hole=h}subCards(id);render();window.scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+  act(b.dataset.a,b.dataset)});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.jf&&S.newJ){S.newJ[t.dataset.jf]=t.value;return}
+  if(t.dataset.pf&&S.form){const[i,k]=t.dataset.pf.split('.');const p=S.form.players[+i];if(!p)return;if(k==='hi')p.hi=parseNum(t.value);else if(k==='hj')p.hjMan=t.value.trim()===''?null:Math.round(parseNum(t.value));else if(k==='tee')p.tee=t.value;
+    const c=course(S.form.courseId),auto=hjCalc(p.hi,c,p.tee,p.sx,cfg().pct),row=t.closest('.prow2');if(k!=='hj'){const inp=row.querySelector('[data-pf$=".hj"]');if(inp)inp.placeholder=auto==null?'–':fmtHj(auto)}
+    const rc=row.querySelector('.rcv'),hj=p.hjMan!=null?p.hjMan:auto;if(rc)rc.textContent=hj==null?'':'Recibe '+rcvIn(c,hj,holesOf({nine:S.form.nine},c))+' en esta vuelta · ';return}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pinIn'){e.preventDefault();act('pinOk',{})}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.nf&&S.form){const F=S.form;F[t.dataset.nf]=t.value;if(t.dataset.nf==='courseId'){const c=course(F.courseId);if(!c.tees.some(x=>x.name===F.tee))F.tee=(c.tees.find(x=>x.name==='Amarillas')||c.tees[0]).name;F.players.forEach(p=>{if(!c.tees.some(x=>x.name===p.tee))p.tee=F.tee})}
+    if(t.dataset.nf==='tee')F.players.forEach(p=>p.tee=F.tee);render();return}
+  if(t.dataset.pf&&t.dataset.pf.endsWith('.tee')){render();return}
+  if(t.dataset.ph!=null){const P=D.part[S.pid];if(!P)return;const v=parseNum(t.value);P.players[+t.dataset.ph].hj=v==null?null:Math.round(v);put('partidas/'+S.pid,P);render();return}
+  if(t.dataset.pp){const P=D.part[S.pid];if(!P)return;P[t.dataset.pp]=t.value;put('partidas/'+S.pid,P);render();return}
+  if(t.dataset.cf||t.dataset.tab){const c=Object.assign({},cfg());c.tabla=Object.assign({},c.tabla);
+    if(t.dataset.cf){const k=t.dataset.cf;c[k]=k==='pct'?Number(t.value):k==='nombre'?(t.value.trim()||DEF_CFG.nombre):t.value}
+    else{const n=t.dataset.tab,arr=t.value.split(/[,;\s]+/).map(parseNum).filter(v=>v!=null);if(arr.length===+n)c.tabla[n]=arr;else{delete c.tabla[n];if(arr.length){alert(`Pon ${n} números, uno por puesto.`)}}}
+    c.updatedAt=Date.now();D.cfg=c;put('config/grupo',c);render();return}});
