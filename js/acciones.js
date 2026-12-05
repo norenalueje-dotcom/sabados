@@ -8,8 +8,8 @@ function setScore(jid,delta){const P=D.part[S.pid];if(!P)return;const c=course(P
   const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[jid]||(cs[jid]={g:{}});cd.g=Object.assign({},cd.g);let g=cd.g[h];
   if(g==null||g==='X')g=delta>0?par:par-1;else g=Math.max(1,Math.min(15,g+delta));cd.g[h]=g;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${jid}`,{g:cd.g,updatedAt:cd.updatedAt})}
 function act(a,d){switch(a){
-  case 'tab':S.view=d.v;S.pid=null;S.form=null;S.player=null;S.newJ=null;S.editJ=null;render();window.scrollTo(0,0);return;
-  case 'newP':S.form=newForm();S.newJ=null;render();window.scrollTo(0,0);return;
+  case 'tab':S.rfegMsg='';S.view=d.v;S.pid=null;S.form=null;S.player=null;S.newJ=null;S.editJ=null;render();window.scrollTo(0,0);return;
+  case 'newP':S.rfegMsg='';S.form=newForm();S.newJ=null;render();window.scrollTo(0,0);return;
   case 'cancelNew':S.form=null;S.newJ=null;break;
   case 'nine':S.form.nine=d.v;break;
   case 'togP':{const F=S.form,i=F.players.findIndex(p=>p.id===d.id);if(i>=0)F.players.splice(i,1);else addFormPlayer(d.id);break}
@@ -48,6 +48,16 @@ function act(a,d){switch(a){
     else if(C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g,{[S.hole]:'X'});cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,{g:cd.g,updatedAt:cd.updatedAt})}
     break}
   case 'noop':return;
+  case 'rfeg':{if(!store||!writable())return;const ids=d.ctx==='form'&&S.form?S.form.players.map(p=>p.id):Object.keys(D.jug).filter(id=>!D.jug[id].arch);
+    const withLic=ids.filter(id=>D.jug[id]&&D.jug[id].lic),noLic=ids.length-withLic.length;if(!withLic.length)return;
+    S.rfegBusy=true;S.rfegMsg='';render();
+    store.rfegHandicaps(withLic.map(id=>D.jug[id].lic)).then(res=>{let ok=0,ch=[],bad=[];
+      withLic.forEach(id=>{const j=D.jug[id],r=res[String(j.lic).toUpperCase()];if(!r||r.hi==null){bad.push(j.n);return}ok++;
+        if(j.hi!==r.hi)ch.push(`${j.n}: ${fmtHi(j.hi)} → ${fmtHi(r.hi)}`);
+        const nj=Object.assign({},j,{hi:r.hi,hiAt:r.fecha||today(),hiChk:today(),hiSrc:'rfeg',updatedAt:Date.now()});D.jug[id]=nj;put('jugadores/'+id,nj);
+        if(S.form){const fp=S.form.players.find(p=>p.id===id);if(fp)fp.hi=r.hi}});
+      S.rfegMsg=`Consultados ${ok} en la RFEG.`+(ch.length?' Cambios: '+ch.join('; ')+'.':' Nadie ha cambiado.')+(bad.length?' Sin datos: '+bad.join(', ')+'.':'')+(noLic?` ${noLic} sin licencia: a mano.`:'');
+    }).catch(e=>{S.rfegMsg=(e&&e.message==='PIN incorrecto')?'El PIN de este móvil no vale: ponlo de nuevo en Ajustes.':'No se ha podido consultar la RFEG ahora. Pon el hándicap a mano o prueba luego.'}).finally(()=>{S.rfegBusy=false;render()});return}
   case 'pinOk':{const v=($('#pinIn')||{}).value||'';if(!v.trim()){S.pinMsg='Escribe el PIN.';break}if(!store){S.pinMsg='Sin conexión: prueba cuando tengas cobertura.';break}
     S.pinBusy=true;S.pinMsg='';render();store.checkPin(v.trim()).then(ok=>{S.pinBusy=false;if(ok){store.pin.set(v.trim());canWrite=true;readOnly=false;S.pinMsg='';setSync('ok')}else S.pinMsg='Ese PIN no es correcto.';render()}).catch(()=>{S.pinBusy=false;S.pinMsg='No se ha podido comprobar. Revisa la conexión.';render()});return}
   case 'pinForget':if(store)store.pin.clear();canWrite=false;break;
