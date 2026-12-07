@@ -50,6 +50,8 @@ function act(a,d){switch(a){
     else if(C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g,{[S.hole]:'X'});cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,{g:cd.g,updatedAt:cd.updatedAt})}
     break}
   case 'noop':return;
+  case 'rfegOpen':{const lic=String(d.lic||'').trim();let ok=false;if(lic&&navigator.clipboard){navigator.clipboard.writeText(lic).catch(()=>{});ok=true}
+    toast(ok?'Licencia '+lic+' copiada: pégala en el buscador de la RFEG':'Busca la licencia '+lic+' en la RFEG');window.open('https://rfegolf.es/aprende-mejora/consulta-handicap','_blank','noopener');return}
   case 'rfeg':{if(!store||!writable())return;const ids=d.ctx==='form'&&S.form?S.form.players.map(p=>p.id):Object.keys(D.jug).filter(id=>!D.jug[id].arch);
     const withLic=ids.filter(id=>D.jug[id]&&D.jug[id].lic),noLic=ids.length-withLic.length;if(!withLic.length)return;
     S.rfegBusy=true;S.rfegMsg='';render();
@@ -67,6 +69,7 @@ function act(a,d){switch(a){
   default:return}
   render()}
 function openP(id){S.pid=id;S.ptab='hoyo';S.pedit=false;const C=calc(id);if(C){let h=C.H[0];for(let i=0;i<C.H.length;i++){if(C.R.every(r=>r.hs[C.H[i]-1]))h=C.H[Math.min(C.H.length-1,i+1)];else break}S.hole=h}subCards(id);render();window.scrollTo(0,0)}
+function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),3500)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
   act(b.dataset.a,b.dataset)});
 document.addEventListener('input',e=>{const t=e.target;
