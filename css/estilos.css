@@ -91,3 +91,5 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .pinok{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--g)}
 .warn .btn{margin-top:8px}
+.step.raya{width:auto;min-width:52px;padding:0 10px;font-size:14px;border-radius:14px;height:44px}.step.raya.on{background:#ffe3e0;border-color:#e0302a;color:#a3160d}.stepper{flex-wrap:wrap;justify-content:flex-end}
+html{scroll-padding-bottom:96px}

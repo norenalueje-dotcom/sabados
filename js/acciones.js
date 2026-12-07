@@ -32,6 +32,8 @@ function act(a,d){switch(a){
   case 'hole':S.hole=+d.n;render();window.scrollTo(0,0);return;
   case 'hole2':S.hole=+d.n;S.ptab='hoyo';render();window.scrollTo(0,0);return;
   case 'g':if(!writable())return;setScore(d.j,Number(d.v));break;
+  case 'gxr':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);if(cd.g[S.hole]==='X')delete cd.g[S.hole];else cd.g[S.hole]='X';cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,{g:cd.g,updatedAt:cd.updatedAt});render();return}
+  case 'gdel':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,{g:cd.g,updatedAt:cd.updatedAt});render();return}
   case 'gx':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);const g=cd.g[S.hole];
     if(g==null)cd.g[S.hole]='X';else if(g==='X')delete cd.g[S.hole];else{S.confirm={t:'¿Borrar el resultado de este hoyo o rayarlo (0 puntos)?',ok:'Rayar',ok2:'Borrar',a:'gx2',j:d.j};render();return}
     cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,{g:cd.g,updatedAt:cd.updatedAt});break}

@@ -12,7 +12,7 @@ const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-');const dt=new Date(+y,+m
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const course=id=>COURSES.find(c=>c.id===id)||null;
 const parOf=c=>c.holes.reduce((a,h)=>a+h.par,0);
-const DEF_CFG={nombre:'Golf de los sábados',pct:100,rep:'partida',med:'stb',tabla:{'3':[4,2,0]}};
+const DEF_CFG={nombre:'Golf de los sábados',pct:100,rep:'hoyo',med:'neto',tabla:{'3':[4,2,0]}};
 
 /* ---------- datos ---------- */
 const D={cfg:null,jug:{},part:{},cards:{}};

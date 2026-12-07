@@ -26,7 +26,8 @@ function calc(pid){const P=D.part[pid];if(!P)return null;const c=course(P.course
   const full=R.length>0&&R.every(r=>r.n===nh);
   let ptsOk=false;
   if(table){if(rep==='hoyo'){const tot=R.map(()=>0);let any=false;
-      for(const h of H){const v=R.map(r=>r.hs[h-1]?(med==='bruto'?r.hs[h-1].gross:r.hs[h-1].net):null);const pt=rankPts(v,table,true);if(pt){any=true;pt.forEach((x,i)=>tot[i]+=x);R.forEach((r,i)=>{r.hs[h-1].pts=pt[i]})}}
+      /* En cada hoyo gana quien hace menos golpes (netos o brutos). Quien raya queda último del hoyo; si rayan varios, empatan. */
+      for(const h of H){const v=R.map(r=>{const x=r.hs[h-1];return x?(x.x?1e3:med==='bruto'?x.gross:med==='stb'?-x.stb:x.net):null});const pt=rankPts(v,table,true);if(pt){any=true;pt.forEach((x,i)=>tot[i]+=x);R.forEach((r,i)=>{r.hs[h-1].pts=pt[i]})}}
       if(any){R.forEach((r,i)=>r.pts=tot[i]);ptsOk=true}}
     else{const common=H.filter(h=>R.every(r=>r.hs[h-1]));
       if(common.length){const v=R.map(r=>common.reduce((a,h)=>a+(med==='stb'?r.hs[h-1].stb:med==='bruto'?r.hs[h-1].gross:r.hs[h-1].net),0));const pt=rankPts(v,table,med!=='stb');if(pt){R.forEach((r,i)=>r.pts=pt[i]);ptsOk=true}}}}
