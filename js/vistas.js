@@ -43,6 +43,12 @@ function vPartida(){const C=calc(S.pid);if(!C)return header('Partida')+'<p class
   <div class="seg">${[['hoyo','Hoyo a hoyo'],['tarjeta','Tarjeta'],['res','Resultado']].map(([v,l])=>`<button data-a="ptab" data-v="${v}" aria-pressed="${S.ptab===v}">${l}</button>`).join('')}</div>
   ${S.ptab==='hoyo'?vHole(C):S.ptab==='tarjeta'?vCard(C):vRes(C)}`}
 function board(C){const sb=C.order.map(i=>C.R[i]);return `<div class="board">${sb.map((r,k)=>`<div class="brow"><span class="pos">${k+1}</span><span class="nm">${esc(r.p.n)}</span><span class="pt">${C.ptsOk?ptsTxt(r.pts)+' <small class="th">pts</small>':''}</span><span class="pt">${r.sb} <small class="th">stb${r.n<C.nh?' · '+r.n+' h':''}</small></span></div>`).join('')}</div>`}
+/* Puntos de cada hoyo y total (el último queda a 0) */
+function ptsTable(C){if(!C.ptsOk||C.rep!=='hoyo')return '';const HL=C.H.filter(h=>C.R.every(r=>r.hs[h-1]&&r.hs[h-1].pts!=null));if(!HL.length)return '';
+  const rs=C.order.map(i=>C.R[i]);const mn=Math.min(...rs.map(r=>r.ptsRaw));
+  return `<div class="scroll"><table class="tbl ptb"><thead><tr><th class="l">Hoyo</th><th>Total</th>${HL.map(h=>`<th><button class="sortb" data-a="hole2" data-n="${h}" aria-label="Ir al hoyo ${h}">${h}</button></th>`).join('')}<th>Suma</th></tr></thead>
+   <tbody>${rs.map(r=>`<tr><td class="l nm">${esc(r.p.n)}</td><td class="tot"><b>${ptsTxt(r.pts)}</b></td>${HL.map(h=>{const v=r.hs[h-1].pts;return `<td class="${v===Math.max(...C.R.map(x=>x.hs[h-1].pts))&&v>0?'hw':''}">${ptsTxt(v)}</td>`}).join('')}<td class="mut">${ptsTxt(r.ptsRaw)}</td></tr>`).join('')}</tbody></table></div>
+   <p class="hint">Total: la suma menos la del último${mn?` (${ptsTxt(mn)})`:''}, para que el último quede a 0.</p>`}
 function vHole(C){const{P,c,nh}=C,HL=C.H,h=HL.includes(S.hole)?S.hole:HL[0],k=HL.indexOf(h),H=c.holes[h-1],ed=writable();
   const tees=[...new Set(P.players.map(p=>p.tee))];const m=tees.map(t=>{const x=c.tees.find(y=>y.name===t);return x&&x.m?`${x.m[h-1]} m${tees.length>1?' ('+t+')':''}`:''}).filter(Boolean).join(' · ');
   return `<div class="holes" role="group" aria-label="Hoyos">${HL.map(n=>`<button class="hc${n===h?' on':''}${C.R.every(r=>r.hs[n-1])?' done':''}" data-a="hole" data-n="${n}" aria-label="Hoyo ${n}${C.R.every(r=>r.hs[n-1])?', apuntado':''}">${n}</button>`).join('')}</div>
@@ -54,7 +60,7 @@ function vHole(C){const{P,c,nh}=C,HL=C.H,h=HL.includes(S.hole)?S.hole:HL[0],k=HL
       ${ed&&g!=null?`<button class="lnk" data-a="gdel" data-j="${esc(r.p.id)}">Borrar</button>`:''}</div></div>`}).join('')}
   </section>
   <div class="grid2">${k>0?`<button class="btn big" data-a="hole" data-n="${HL[k-1]}">‹ Hoyo ${HL[k-1]}</button>`:'<span></span>'}${k<HL.length-1?`<button class="btn pri big" data-a="hole" data-n="${HL[k+1]}">Hoyo ${HL[k+1]} ›</button>`:`<button class="btn pri big" data-a="ptab" data-v="res">Ver resultado</button>`}</div>
-  <section class="card"><h2>Clasificación</h2>${board(C)}</section>`}
+  <section class="card"><h2>Clasificación</h2>${board(C)}${ptsTable(C)}</section>`}
 function vCard(C){const{c,nh,R}=C,HL=C.H;const sub=(a,b,lab)=>`<tr class="sub"><td class="l">${lab}</td><td>${c.holes.slice(a,b).reduce((s,h)=>s+h.par,0)}</td>${R.map(r=>{const hs=r.hs.slice(a,b);return `<td>${hs.some(Boolean)?hs.reduce((s,x)=>s+(x?x.gross:0),0):''}</td>`}).join('')}</tr>`;
   const rows=i=>`<tr><td class="l"><button class="sortb" data-a="hole2" data-n="${i+1}" aria-label="Ir al hoyo ${i+1}">${i+1}</button></td><td>${c.holes[i].par}</td>${R.map(r=>`<td>${badge(r.hs[i])}</td>`).join('')}</tr>`;
   const idx=HL.map(n=>n-1),ida=idx.filter(i=>i<9),vta=idx.filter(i=>i>=9);
@@ -67,7 +73,7 @@ function vRes(C){const{R,order,full}=C,ed=writable();const top=R[order[0]];
   return `<section class="card">${top&&top.n?`<p class="win">${full?'Gana':'Va ganando'} ${esc(top.p.n)}</p>`:''}${!full?`<p class="hint">Provisional: ${C.rep==='partida'&&C.ptsOk?'los puntos se calculan con los hoyos que han apuntado todos':'faltan hoyos por apuntar'}.</p>`:''}
   <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Jugador</th><th>HJ${C.P.nine?' 18 h':''}</th><th>Recibe</th><th>Bruto</th><th>Neto</th><th>Stb</th>${C.ptsOk?'<th>Puntos</th>':''}</tr></thead>
   <tbody>${order.map((i,k)=>{const r=R[i];return `<tr><td>${k+1}</td><td class="l nm">${esc(r.p.n)}</td><td>${esc(fmtHj(r.p.hj))}</td><td>${C.H.reduce((a,h)=>a+r.st[h-1],0)}</td><td>${r.n?r.br:'–'}</td><td>${r.n?r.ne:'–'}</td><td><b>${r.n?r.sb:'–'}</b></td>${C.ptsOk?`<td><b>${ptsTxt(r.pts)}</b></td>`:''}</tr>`}).join('')}</tbody></table></div>
-  <p class="hint">${esc(how)}</p></section>
+  ${ptsTable(C)}<p class="hint">${esc(how)}${C.rep==='hoyo'&&C.ptsOk?' Al total se le resta lo del último, que queda a 0.':''}</p></section>
   ${ed?`<section class="card"><button class="btn" data-a="pedit" aria-expanded="${S.pedit}" style="justify-self:start">${S.pedit?'Cerrar ajustes de la partida':'Ajustes de esta partida'}</button>${S.pedit?vPEdit(C):''}</section>`:''}`}
 function vPEdit(C){const{P,c}=C;return `<p class="hint">Cambia el hándicap de juego (de 18 hoyos) de alguien o cómo se reparten los puntos solo en esta partida.</p>
   ${P.players.map((p,i)=>`<div class="prow2" style="grid-template-columns:minmax(0,1fr) 90px"><div class="nm"><b>${esc(p.n)}</b><small>${esc(p.tee)} · hándicap ${esc(fmtHi(p.hi))}</small></div><label class="f">De juego<input class="in num" inputmode="numeric" data-ph="${i}" value="${esc(fmtHj(p.hj))}"></label></div>`).join('')}
