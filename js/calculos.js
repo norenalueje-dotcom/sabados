@@ -11,7 +11,8 @@ const nineTxt=P=>P.nine==='ida'?'9 hoyos (1-9)':P.nine==='vuelta'?'9 hoyos (10-1
 function strokes(c,hj,H){const m=Array(c.holes.length).fill(0);H=H||c.holes.map((x,i)=>i+1);const n=H.length,o=H.map(h=>({i:h-1,k:c.holes[h-1].hcp||99})).sort((a,b)=>a.k-b.k);if(hj==null)return m;
   const k=Math.abs(hj),base=Math.floor(k/n),ex=k%n;o.forEach((h,r)=>{m[h.i]=hj>=0?base+(r<ex?1:0):-(base+(r>=n-ex?1:0))});return m}
 function cardsOf(pid){return D.cards[pid]||{}}
-function gOf(pid,jid,h){const c=cardsOf(pid)[jid];return c&&c.g?c.g[h]:undefined}
+function gOf(pid,jid,h){const c=cardsOf(pid)[jid];const g=c&&c.g?c.g[h]:undefined;return g==null&&c&&c.ab&&h>=c.ab?'X':g}
+const abOf=(pid,jid)=>{const c=cardsOf(pid)[jid];return c&&c.ab||null};
 function holeRes(c,p,st,h,g){const par=c.holes[h-1].par,s=st[h-1];if(g==null)return null;
   if(g==='X')return{x:1,gross:par+s+2,net:par+2,stb:0,d:null};return{gross:g,net:g-s,stb:Math.max(0,2+par+s-g),d:g-par}}
 function rankPts(vals,table,lowBetter){const n=vals.length;if(!table||table.length!==n||vals.some(v=>v==null))return null;

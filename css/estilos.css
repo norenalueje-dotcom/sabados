@@ -96,3 +96,4 @@ html{scroll-padding-bottom:96px}
 .ptb td.hw{color:var(--g);font-weight:700}.ptb td.tot{background:var(--soft)}.ptb th .sortb{font-weight:600}
 button.lnk{background:none;border:0;color:var(--g);font:inherit;font-weight:600;padding:2px 0;cursor:pointer;text-decoration:underline}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1d2b24;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}#toast.on{opacity:1}
+.abt{display:inline-block;margin-left:8px;font-size:12.5px;font-weight:700;color:#8a2a1e;background:#fde4e1;border-radius:999px;padding:1px 8px}.prow.ab .pname b{color:var(--mut)}

@@ -32,11 +32,14 @@ function act(a,d){switch(a){
   case 'hole':S.hole=+d.n;render();window.scrollTo(0,0);return;
   case 'hole2':S.hole=+d.n;S.ptab='hoyo';render();window.scrollTo(0,0);return;
   case 'g':if(!writable())return;setScore(d.j,Number(d.v));break;
-  case 'gxr':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);if(cd.g[S.hole]==='X')delete cd.g[S.hole];else cd.g[S.hole]='X';cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,{g:cd.g,updatedAt:cd.updatedAt});render();return}
-  case 'gdel':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,{g:cd.g,updatedAt:cd.updatedAt});render();return}
+  /* Abandono: desde este hoyo, los hoyos que le queden sin apuntar cuentan como raya (queda último en ellos) */
+  case 'gab':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);
+    if(cd.ab&&+d.v===0)delete cd.ab;else cd.ab=S.hole;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));render();return}
+  case 'gxr':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);if(cd.g[S.hole]==='X')delete cd.g[S.hole];else cd.g[S.hole]='X';cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));render();return}
+  case 'gdel':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));render();return}
   case 'gx':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);const g=cd.g[S.hole];
     if(g==null)cd.g[S.hole]='X';else if(g==='X')delete cd.g[S.hole];else{S.confirm={t:'¿Borrar el resultado de este hoyo o rayarlo (0 puntos)?',ok:'Rayar',ok2:'Borrar',a:'gx2',j:d.j};render();return}
-    cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,{g:cd.g,updatedAt:cd.updatedAt});break}
+    cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));break}
   case 'pedit':S.pedit=!S.pedit;break;
   case 'delP':S.confirm={t:'¿Borrar esta partida y sus tarjetas? No se puede deshacer.',ok:'Borrar',a:'delP2',id:S.pid};break;
   case 'season':S.season=d.v;break;
@@ -69,6 +72,7 @@ function act(a,d){switch(a){
   default:return}
   render()}
 function openP(id){S.pid=id;S.ptab='hoyo';S.pedit=false;const C=calc(id);if(C){let h=C.H[0];for(let i=0;i<C.H.length;i++){if(C.R.every(r=>r.hs[C.H[i]-1]))h=C.H[Math.min(C.H.length-1,i+1)];else break}S.hole=h}subCards(id);render();window.scrollTo(0,0)}
+const cardDoc=cd=>Object.assign({g:cd.g,updatedAt:cd.updatedAt},cd.ab?{ab:cd.ab}:{});
 function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),3500)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
   act(b.dataset.a,b.dataset)});
