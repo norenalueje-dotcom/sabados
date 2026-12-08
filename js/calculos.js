@@ -25,17 +25,30 @@ function calc(pid){const P=D.part[pid];if(!P)return null;const c=course(P.course
       if(!r.x){const d=r.d;cnt[d<=-2?0:d===-1?1:d===0?2:d===1?3:4]++;const par=c.holes[h-1].par;if(pp[par]){pp[par][0]+=r.gross;pp[par][1]++}}else cnt[4]++}
     return{p,st,hs,n,br,ne,sb,cnt,pp,pts:null}});
   const full=R.length>0&&R.every(r=>r.n===nh);
+  /* Si alguien abandona, desde ese hoyo ya no hay puntos para nadie: lo que queda solo cuenta Stableford */
+  const abs=ps.map(p=>({p,ab:abOf(pid,p.id)})).filter(x=>x.ab&&H.includes(x.ab)).sort((a,b)=>a.ab-b.ab),abH=abs.length?abs[0].ab:null,ptH=abH?H.filter(h=>h<abH):H;
+  const mode=P.mode==='match'?'match':'puntos',match=mode==='match'?matchCalc(P,R,H,med):null;
   let ptsOk=false;
-  if(table){if(rep==='hoyo'){const tot=R.map(()=>0);let any=false;
+  if(table&&!match){if(rep==='hoyo'){const tot=R.map(()=>0);let any=false;
       /* En cada hoyo gana quien hace menos golpes (netos o brutos). Quien raya queda último del hoyo; si rayan varios, empatan. */
-      for(const h of H){const v=R.map(r=>{const x=r.hs[h-1];return x?(x.x?1e3:med==='bruto'?x.gross:med==='stb'?-x.stb:x.net):null});const pt=rankPts(v,table,true);if(pt){any=true;pt.forEach((x,i)=>tot[i]+=x);R.forEach((r,i)=>{r.hs[h-1].pts=pt[i]})}}
+      for(const h of ptH){const v=R.map(r=>{const x=r.hs[h-1];return x?(x.x?1e3:med==='bruto'?x.gross:med==='stb'?-x.stb:x.net):null});const pt=rankPts(v,table,true);if(pt){any=true;pt.forEach((x,i)=>tot[i]+=x);R.forEach((r,i)=>{r.hs[h-1].pts=pt[i]})}}
       /* El último queda siempre a 0: a todos se les resta lo que tiene el último */
       if(any){const mn=Math.min(...tot);R.forEach((r,i)=>{r.ptsRaw=tot[i];r.pts=tot[i]-mn});ptsOk=true}}
-    else{const common=H.filter(h=>R.every(r=>r.hs[h-1]));
+    else{const common=ptH.filter(h=>R.every(r=>r.hs[h-1]));
       if(common.length){const v=R.map(r=>common.reduce((a,h)=>a+(med==='stb'?r.hs[h-1].stb:med==='bruto'?r.hs[h-1].gross:r.hs[h-1].net),0));const pt=rankPts(v,table,med!=='stb');if(pt){R.forEach((r,i)=>r.pts=pt[i]);ptsOk=true}}}}
   const order=R.map((r,i)=>i).sort((a,b)=>ptsOk&&R[b].pts!==R[a].pts?R[b].pts-R[a].pts:R[b].sb-R[a].sb||R[a].ne-R[b].ne);
-  return{P,c,H,nh,R,full,ptsOk,rep,med,table,order}}
-function summary(C){const res={};C.R.forEach(r=>{res[r.p.id]={n:r.n,br:r.br,ne:r.ne,sb:r.sb,pts:r.pts,c:r.cnt,pp:[r.pp[3],r.pp[4],r.pp[5]]}});return{res,full:C.full,nh:C.nh,ptsOk:C.ptsOk}}
+  return{P,c,H,nh,R,full,ptsOk,rep,med,table,order,abH,abBy:abs.length?abs[0].p:null,mode,match}}
+/* Match de parejas a mejor y peor bola: en cada hoyo 1 punto para la pareja con la mejor bola y 1 para la que NO tiene la peor.
+   Si empatan la mejor (o la peor), ese punto no es para nadie. Raya = la peor posible. */
+function matchCalc(P,R,H,med){const pr=P.pairs;if(!Array.isArray(pr)||pr.length!==2)return null;
+  const ix=pr.map(ids=>ids.map(id=>R.findIndex(r=>r.p.id===id)).filter(i=>i>=0));if(ix.some(a=>a.length!==2))return null;
+  const val=x=>x.x?1e3:med==='bruto'?x.gross:x.net;let pa=0,pb=0,n=0;const holes={};
+  for(const h of H){const v=ix.map(a=>a.map(i=>R[i].hs[h-1]));if(v.flat().some(x=>!x))continue;const A=v[0].map(val),B=v[1].map(val);
+    const bA=Math.min(...A),bB=Math.min(...B),wA=Math.max(...A),wB=Math.max(...B);const a=(bA<bB?1:0)+(wA<wB?1:0),b=(bB<bA?1:0)+(wB<wA?1:0);
+    holes[h]={a,b,best:bA<bB?'a':bB<bA?'b':'=',worst:wA<wB?'a':wB<wA?'b':'='};pa+=a;pb+=b;n++}
+  return{ix,ids:pr,pa,pb,n,holes}}
+function summary(C){const res={};C.R.forEach(r=>{res[r.p.id]={n:r.n,br:r.br,ne:r.ne,sb:r.sb,pts:r.pts,c:r.cnt,pp:[r.pp[3],r.pp[4],r.pp[5]]}});
+  const o={res,full:C.full,nh:C.nh,ptsOk:C.ptsOk};if(C.match)o.match={ids:C.match.ids,pa:C.match.pa,pb:C.match.pb,n:C.match.n};return o}
 let sumT={};function syncSummary(pid){if(!writable())return;const C=calc(pid);if(!C)return;const s=summary(C),P=D.part[pid];
   if(JSON.stringify(s)===JSON.stringify(P.sum||null))return;clearTimeout(sumT[pid]);sumT[pid]=setTimeout(()=>{const P2=D.part[pid];if(!P2)return;const s2=summary(calc(pid));if(JSON.stringify(s2)===JSON.stringify(P2.sum||null))return;P2.sum=s2;put('partidas/'+pid,P2)},1500)}
 const scCls=(r)=>!r?'':r.x?'x':r.d<=-2?'eg':r.d===-1?'bi':r.d===0?'':r.d===1?'bo':r.d===2?'db':'tb';

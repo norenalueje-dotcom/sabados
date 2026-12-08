@@ -12,6 +12,8 @@ function act(a,d){switch(a){
   case 'newP':S.rfegMsg='';S.form=newForm();S.newJ=null;render();window.scrollTo(0,0);return;
   case 'cancelNew':S.form=null;S.newJ=null;break;
   case 'nine':S.form.nine=d.v;break;
+  case 'pmode':S.form.mode=d.v;break;
+  case 'pswap':{const F=S.form;F.pair=F.pair||{};F.players.forEach(p=>{if(F.pair[p.id]==null)F.pair[p.id]=pairOf(F,p.id)});F.pair[d.id]=F.pair[d.id]===1?2:1;break}
   case 'togP':{const F=S.form,i=F.players.findIndex(p=>p.id===d.id);if(i>=0)F.players.splice(i,1);else addFormPlayer(d.id);break}
   case 'newJ':S.newJ={n:'',hi:'',sx:'M',lic:''};S.editJ=null;break;
   case 'editJ':{const j=D.jug[d.id];if(!j)return;S.editJ=d.id;S.newJ={n:j.n,hi:j.hi==null?'':fmtHi(j.hi),sx:j.sx||'M',lic:j.lic||''};render();window.scrollTo(0,0);return}
@@ -22,6 +24,7 @@ function act(a,d){switch(a){
   case 'archJ':S.confirm={t:'¿Quitar a este jugador del grupo? Sus partidas jugadas se mantienen.',ok:'Quitar',a:'archJ2',id:S.editJ};break;
   case 'createP':{const F=S.form,c=course(F.courseId),t=cfg();if(!F.players.length)return;const id=F.fecha.replace(/-/g,'')+'-'+uid().slice(-5);
     const P={fecha:F.fecha,courseId:F.courseId,tee:F.tee,pct:t.pct,rep:t.rep,med:t.med,tabla:t.tabla,creada:Date.now(),
+      ...(F.mode==='match'&&pairsOk(F)?{mode:'match',pairs:[1,2].map(k=>F.players.filter(p=>pairOf(F,p.id)===k).map(p=>p.id))}:{}),
       nine:F.nine==='18'?null:F.nine,players:F.players.map(p=>({id:p.id,n:p.n,hi:p.hi,sx:p.sx,tee:p.tee,hj:p.hjMan!=null?p.hjMan:hjCalc(p.hi,c,p.tee,p.sx,t.pct)}))};
     D.part[id]=P;D.cards[id]={};put('partidas/'+id,P);
     F.players.forEach(p=>{const j=D.jug[p.id];if(j&&(j.hi!==p.hi||j.tee!==p.tee)){const nj=Object.assign({},j,{hi:p.hi,tee:p.tee,updatedAt:Date.now()},j.hi!==p.hi?{hiAt:today(),hiSrc:'manual',hiChk:null}:{});D.jug[p.id]=nj;put('jugadores/'+p.id,nj)}});

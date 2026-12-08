@@ -7,7 +7,8 @@ function vPartidas(){const ps=Object.entries(D.part).sort((a,b)=>(b[1].fecha||''
   (writable()?`<button class="btn pri big" data-a="newP">Nueva partida</button>`:'')+
   (Object.keys(D.jug).length===0&&writable()?`<p class="note">Empieza por añadir a los jugadores del grupo en <b>Jugadores</b>, con su hándicap.</p>`:'')+
   (ps.length?`<ul class="list">${ps.map(([id,P])=>{const c=course(P.courseId),s=P.sum;let win='';
-    if(s&&s.res){const arr=(P.players||[]).map(p=>({p,r:s.res[p.id]})).filter(x=>x.r);if(arr.length){arr.sort((a,b)=>s.ptsOk&&b.r.pts!==a.r.pts?b.r.pts-a.r.pts:b.r.sb-a.r.sb);win=`${esc(arr[0].p.n)} · ${s.ptsOk?ptsTxt(arr[0].r.pts)+' pts':arr[0].r.sb+' stb'}`}}
+    if(s&&s.match&&P.pairs){const nm=k=>P.pairs[k].map(id=>((P.players||[]).find(p=>p.id===id)||{}).n||'').join(' y ');if(s.match.n)win=s.match.pa===s.match.pb?`Empate ${ptsTxt(s.match.pa)}–${ptsTxt(s.match.pb)}`:`${esc(nm(s.match.pa>s.match.pb?0:1))} · ${ptsTxt(Math.max(s.match.pa,s.match.pb))}–${ptsTxt(Math.min(s.match.pa,s.match.pb))}`}
+    else if(s&&s.res){const arr=(P.players||[]).map(p=>({p,r:s.res[p.id]})).filter(x=>x.r);if(arr.length){arr.sort((a,b)=>s.ptsOk&&b.r.pts!==a.r.pts?b.r.pts-a.r.pts:b.r.sb-a.r.sb);win=`${esc(arr[0].p.n)} · ${s.ptsOk?ptsTxt(arr[0].r.pts)+' pts':arr[0].r.sb+' stb'}`}}
     return `<li><button class="item" data-a="openP" data-id="${esc(id)}"><b>${esc(fdate(P.fecha))}</b><small>${esc(c?c.name:'Campo')} · ${(P.players||[]).map(p=>esc(p.n)).join(', ')}</small><span class="r">${win?`<small>${s&&s.full?'Ganador':'Va ganando'}</small>${win}`:'<small>Sin empezar</small>'}</span></button></li>`}).join('')}</ul>`
   :`<p class="note">Todavía no hay partidas. ${writable()?'Pulsa «Nueva partida» el sábado al llegar al campo.':''}</p>`)}
 
@@ -28,8 +29,19 @@ function vNew(){const F=S.form,c=course(F.courseId);const js=Object.entries(D.ju
      ${F.players.some(p=>(D.jug[p.id]||{}).lic)?'<p class="hint">«Ver en la RFEG» abre su buscador con la licencia copiada: pégala y pon aquí el hándicap si ha cambiado.</p>':''}
      <p class="hint">Revisa el hándicap de cada uno: si lo cambias aquí, queda guardado para las siguientes. El de juego sale solo con las barras y el ${t.pct}% del hándicap; escribe otro número si queréis jugar con otro.${F.nine!=='18'?' En 9 hoyos se usa el de juego de 18 y cada uno recibe los golpes que le tocan en esos hoyos según el hándicap de cada hoyo.':''}</p>`:''}
   </section>
-  <section class="card"><h2>Puntos</h2><p>${n?(table&&table.length===n?`Con ${n} jugadores se reparten <b>${table.reduce((a,b)=>a+b,0)} puntos</b> (${table.join('-')}) ${t.rep==='hoyo'?'en cada hoyo':'en la partida'}, según ${t.rep==='hoyo'?(t.med==='bruto'?'los golpes brutos':'los golpes netos'):({stb:'los puntos Stableford',neto:'los golpes netos',bruto:'los golpes brutos'}[t.med])}.`:`Con ${n} jugadores no hay reparto de puntos configurado: se ordena por Stableford. Puedes cambiarlo en Ajustes.`):'Elige a los jugadores.'}</p></section>
-  <button class="btn pri big" data-a="createP"${n<1?' disabled':''}>Empezar partida</button>`}
+  <section class="card"><h2>Tipo de partida</h2><div class="seg">${[['puntos','Puntos por hoyo'],['match','Match de parejas']].map(([v,l])=>`<button data-a="pmode" data-v="${v}" aria-pressed="${(F.mode||'puntos')===v}">${l}</button>`).join('')}</div>
+   ${F.mode==='match'?(n!==4?'<p class="note">El match de parejas es con 4 jugadores: elige 4 arriba.</p>':`<p class="lbl">Toca a cada jugador para cambiarlo de pareja.</p><div class="pairs">${[1,2].map(k=>`<div class="pair"><b>Pareja ${k}</b>${F.players.filter(p=>pairOf(F,p.id)===k).map(p=>`<button class="chip" data-a="pswap" data-id="${esc(p.id)}">${esc(p.n)} ⇄</button>`).join('')||'<span class="mut">—</span>'}</div>`).join('')}</div>${pairsOk(F)?'':'<p class="note">Cada pareja tiene que tener 2 jugadores.</p>'}
+     <p class="hint">A mejor y peor bola, con hándicap: en cada hoyo, 1 punto para la pareja con la mejor bola y 1 para la que no tenga la peor. Si empatan, ese punto no es para nadie.</p>`):''}</section>
+  ${F.mode==='match'?'':`<section class="card"><h2>Puntos</h2><p>${n?(table&&table.length===n?`Con ${n} jugadores se reparten <b>${table.reduce((a,b)=>a+b,0)} puntos</b> (${table.join('-')}) ${t.rep==='hoyo'?'en cada hoyo':'en la partida'}, según ${t.rep==='hoyo'?(t.med==='bruto'?'los golpes brutos':'los golpes netos'):({stb:'los puntos Stableford',neto:'los golpes netos',bruto:'los golpes brutos'}[t.med])}.`:`Con ${n} jugadores no hay reparto de puntos configurado: se ordena por Stableford. Puedes cambiarlo en Ajustes.`):'Elige a los jugadores.'}</p></section>`}
+  <button class="btn pri big" data-a="createP"${n<1||(F.mode==='match'&&(n!==4||!pairsOk(F)))?' disabled':''}>Empezar partida</button>`}
+const pairOf=(F,id)=>{const i=F.players.findIndex(p=>p.id===id);return (F.pair&&F.pair[id])||(i<2?1:2)};
+const pairsOk=F=>F.players.length===4&&F.players.filter(p=>pairOf(F,p.id)===1).length===2;
+const pairName=(C,k)=>C.match.ix[k].map(i=>C.R[i].p.n).join(' y ');
+/* Marcador del match y lo que pasó en un hoyo */
+function matchCard(C,h){const M=C.match;if(!M)return '';const hm=h!=null?M.holes[h]:null,lead=M.pa===M.pb?(C.full?'Empate':'Van empatados'):`${C.full?'Gana':'Va ganando'} ${esc(pairName(C,M.pa>M.pb?0:1))}`;
+  const who=x=>x==='a'?esc(pairName(C,0)):x==='b'?esc(pairName(C,1)):'nadie (empate)';
+  return `<div class="match"><div class="mrow"><span class="pn">${esc(pairName(C,0))}</span><b class="msc">${ptsTxt(M.pa)} – ${ptsTxt(M.pb)}</b><span class="pn r">${esc(pairName(C,1))}</span></div>
+   <p class="lbl">${M.n?`${lead} · ${M.n} hoyo${M.n>1?'s':''} jugado${M.n>1?'s':''}`:'Aún sin hoyos completos'}</p>${hm?`<p class="mh">Hoyo ${h}: mejor bola → ${who(hm.best)} · peor bola → ${hm.worst==='='?'nadie (empate)':'la lleva '+(hm.worst==='a'?esc(pairName(C,1)):esc(pairName(C,0)))+', punto para '+who(hm.worst)}</p>`:''}</div>`}
 function vNewJ(ctx){const J=S.newJ;return `<div class="card" style="background:var(--soft)"><h3>${S.editJ?'Editar jugador':'Jugador nuevo'}</h3>
   <label class="f">Nombre<input class="in" data-jf="n" value="${esc(J.n)}" maxlength="40" autocomplete="off"></label>
   <div class="grid2"><label class="f">Licencia RFEG (opcional)<input class="in" data-jf="lic" value="${esc(J.lic||'')}" inputmode="text" maxlength="20" autocomplete="off"></label><div class="f" style="align-self:end"><button class="btn" data-a="rfegOpen" data-lic="${esc(J.lic||'')}">Ver hándicap en la RFEG ↗</button></div></div>
@@ -62,7 +74,9 @@ function vHole(C){const{P,c,nh}=C,HL=C.H,h=HL.includes(S.hole)?S.hole:HL[0],k=HL
       ${ed?(ab?`<button class="lnk" data-a="gab" data-j="${esc(r.p.id)}" data-v="0">Deshacer abandono</button>`:`<button class="lnk" data-a="gab" data-j="${esc(r.p.id)}" data-v="1">Abandona</button>`):''}</div></div>`}).join('')}
   </section>
   <div class="grid2">${k>0?`<button class="btn big" data-a="hole" data-n="${HL[k-1]}">‹ Hoyo ${HL[k-1]}</button>`:'<span></span>'}${k<HL.length-1?`<button class="btn pri big" data-a="hole" data-n="${HL[k+1]}">Hoyo ${HL[k+1]} ›</button>`:`<button class="btn pri big" data-a="ptab" data-v="res">Ver resultado</button>`}</div>
-  <section class="card"><h2>Clasificación</h2>${board(C)}${ptsTable(C)}</section>`}
+  ${C.match?`<section class="card"><h2>Match</h2>${matchCard(C,h)}</section>`:''}
+  <section class="card"><h2>Clasificación</h2>${board(C)}${ptsTable(C)}${abNote(C)}</section>`}
+const abNote=C=>C.abH&&!C.match?`<p class="hint">${esc(C.abBy.n)} abandonó en el hoyo ${C.abH}: los puntos cuentan hasta el hoyo anterior; el resto solo cuenta Stableford.</p>`:'';
 function vCard(C){const{c,nh,R}=C,HL=C.H;const sub=(a,b,lab)=>`<tr class="sub"><td class="l">${lab}</td><td>${c.holes.slice(a,b).reduce((s,h)=>s+h.par,0)}</td>${R.map(r=>{const hs=r.hs.slice(a,b);return `<td>${hs.some(Boolean)?hs.reduce((s,x)=>s+(x?x.gross:0),0):''}</td>`}).join('')}</tr>`;
   const rows=i=>`<tr><td class="l"><button class="sortb" data-a="hole2" data-n="${i+1}" aria-label="Ir al hoyo ${i+1}">${i+1}</button></td><td>${c.holes[i].par}</td>${R.map(r=>`<td>${badge(r.hs[i])}</td>`).join('')}</tr>`;
   const idx=HL.map(n=>n-1),ida=idx.filter(i=>i<9),vta=idx.filter(i=>i>=9);
@@ -72,7 +86,11 @@ function vCard(C){const{c,nh,R}=C,HL=C.H;const sub=(a,b,lab)=>`<tr class="sub"><
   <p class="hint">Círculo: birdie (doble, eagle). Cuadrado: bogey (doble, doble bogey; relleno, triple o más). X: rayado.</p></section>`}
 function vRes(C){const{R,order,full}=C,ed=writable();const top=R[order[0]];
   const tb=C.table;const how=tb&&tb.length===R.length?`Reparto ${tb.join('-')} ${C.rep==='hoyo'?'por hoyo, con '+(C.med==='bruto'?'golpes brutos':'golpes netos'):'en la partida, por '+({stb:'Stableford',neto:'golpes netos',bruto:'golpes brutos'}[C.med])}. Empates: se suman los puntos de los puestos empatados y se reparten a partes iguales.`:'Sin reparto de puntos para este número de jugadores: orden por Stableford.';
-  return `<section class="card">${top&&top.n?`<p class="win">${full?'Gana':'Va ganando'} ${esc(top.p.n)}</p>`:''}${!full?`<p class="hint">Provisional: ${C.rep==='partida'&&C.ptsOk?'los puntos se calculan con los hoyos que han apuntado todos':'faltan hoyos por apuntar'}.</p>`:''}
+  if(C.match){const M=C.match,HL=C.H.filter(h=>M.holes[h]);return `<section class="card"><h2>Match de parejas</h2>${matchCard(C,null)}
+    ${HL.length?`<div class="scroll"><table class="tbl ptb"><thead><tr><th class="l">Hoyo</th><th>Total</th>${HL.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${[0,1].map(k=>`<tr><td class="l nm">${esc(pairName(C,k))}</td><td class="tot"><b>${ptsTxt(k?M.pb:M.pa)}</b></td>${HL.map(h=>{const v=k?M.holes[h].b:M.holes[h].a,o=k?M.holes[h].a:M.holes[h].b;return `<td class="${v>o?'hw':''}">${v}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+    <p class="hint">A mejor y peor bola con ${C.med==='bruto'?'golpes brutos':'hándicap (golpes netos)'}. Raya cuenta como la peor bola.</p></section>
+    <section class="card"><h2>Stableford individual</h2>${board(C)}</section>`}
+  return `<section class="card">${top&&top.n?`<p class="win">${full?'Gana':'Va ganando'} ${esc(top.p.n)}</p>`:''}${abNote(C)}${!full?`<p class="hint">Provisional: ${C.rep==='partida'&&C.ptsOk?'los puntos se calculan con los hoyos que han apuntado todos':'faltan hoyos por apuntar'}.</p>`:''}
   <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Jugador</th><th>HJ${C.P.nine?' 18 h':''}</th><th>Recibe</th><th>Bruto</th><th>Neto</th><th>Stb</th>${C.ptsOk?'<th>Puntos</th>':''}</tr></thead>
   <tbody>${order.map((i,k)=>{const r=R[i];return `<tr><td>${k+1}</td><td class="l nm">${esc(r.p.n)}</td><td>${esc(fmtHj(r.p.hj))}</td><td>${C.H.reduce((a,h)=>a+r.st[h-1],0)}</td><td>${r.n?r.br:'–'}</td><td>${r.n?r.ne:'–'}</td><td><b>${r.n?r.sb:'–'}</b></td>${C.ptsOk?`<td><b>${ptsTxt(r.pts)}</b></td>`:''}</tr>`}).join('')}</tbody></table></div>
   ${ptsTable(C)}<p class="hint">${esc(how)}${C.rep==='hoyo'&&C.ptsOk?' Al total se le resta lo del último, que queda a 0.':''}</p></section>
@@ -87,8 +105,9 @@ function seasonData(year){const out={},lens={};const parts=Object.entries(D.part
   parts.forEach(([pid,P])=>{let s=P.sum;if(D.cards[pid]){const C=calc(pid);if(C)s=summary(C)}if(!s||!s.res)return;
     const ids=(P.players||[]).map(p=>p.id).filter(id=>s.res[id]&&s.res[id].n>0);if(!ids.length)return;lens[s.nh]=(lens[s.nh]||0)+1;
     const best=s.ptsOk?Math.max(...ids.map(id=>s.res[id].pts??-1)):Math.max(...ids.map(id=>s.res[id].sb));
+    const mWin=s.match&&s.match.pa!==s.match.pb?new Set(s.match.ids[s.match.pa>s.match.pb?0:1]):null;
     (P.players||[]).forEach(p=>{const r=s.res[p.id];if(!r||!r.n)return;const o=out[p.id]||(out[p.id]={id:p.id,n:p.n,pj:0,pts:0,wins:0,sb18:[],ne18:[],c:[0,0,0,0,0],holes:0,pp:[[0,0],[0,0],[0,0]],games:[]});
-      o.n=(D.jug[p.id]&&D.jug[p.id].n)||p.n;o.pj++;o.pts+=r.pts||0;if((s.ptsOk?r.pts:r.sb)===best)o.wins++;if(r.n===s.nh){o.sb18.push({v:r.sb,n:s.nh});o.ne18.push(r.ne)}
+      o.n=(D.jug[p.id]&&D.jug[p.id].n)||p.n;o.pj++;o.pts+=r.pts||0;if(s.match?(mWin&&mWin.has(p.id)):(s.ptsOk?r.pts:r.sb)===best)o.wins++;if(r.n===s.nh){o.sb18.push({v:r.sb,n:s.nh});o.ne18.push(r.ne)}
       r.c.forEach((v,i)=>o.c[i]+=v);o.holes+=r.n;r.pp.forEach((v,i)=>{o.pp[i][0]+=v[0];o.pp[i][1]+=v[1]});o.games.push({pid,fecha:P.fecha,campo:(course(P.courseId)||{}).name,sb:r.sb,nh:s.nh,pts:s.ptsOk?r.pts:null,full:r.n===s.nh,win:(s.ptsOk?r.pts:r.sb)===best})})});
   const L=+(Object.entries(lens).sort((a,b)=>b[1]-a[1])[0]||[18])[0];Object.values(out).forEach(o=>{o.L=L;o.sbN=o.sb18.map(x=>x.v*L/x.n)});return Object.values(out)}
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
