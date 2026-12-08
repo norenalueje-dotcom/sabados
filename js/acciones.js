@@ -24,7 +24,7 @@ function act(a,d){switch(a){
   case 'archJ':S.confirm={t:'¿Quitar a este jugador del grupo? Sus partidas jugadas se mantienen.',ok:'Quitar',a:'archJ2',id:S.editJ};break;
   case 'createP':{const F=S.form,c=course(F.courseId),t=cfg();if(!F.players.length)return;const id=F.fecha.replace(/-/g,'')+'-'+uid().slice(-5);
     const P={fecha:F.fecha,courseId:F.courseId,tee:F.tee,pct:t.pct,rep:t.rep,med:t.med,tabla:t.tabla,creada:Date.now(),
-      ...(F.mode==='match'&&pairsOk(F)?{mode:'match',pairs:[1,2].map(k=>F.players.filter(p=>pairOf(F,p.id)===k).map(p=>p.id))}:{}),
+      ...(F.mode==='match1'&&F.players.length===2?{mode:'match1'}:{}),...(F.mode==='match'&&pairsOk(F)?{mode:'match',pairs:[1,2].map(k=>F.players.filter(p=>pairOf(F,p.id)===k).map(p=>p.id))}:{}),
       nine:F.nine==='18'?null:F.nine,players:F.players.map(p=>({id:p.id,n:p.n,hi:p.hi,sx:p.sx,tee:p.tee,hj:p.hjMan!=null?p.hjMan:hjCalc(p.hi,c,p.tee,p.sx,t.pct)}))};
     D.part[id]=P;D.cards[id]={};put('partidas/'+id,P);
     F.players.forEach(p=>{const j=D.jug[p.id];if(j&&(j.hi!==p.hi||j.tee!==p.tee)){const nj=Object.assign({},j,{hi:p.hi,tee:p.tee,updatedAt:Date.now()},j.hi!==p.hi?{hiAt:today(),hiSrc:'manual',hiChk:null}:{});D.jug[p.id]=nj;put('jugadores/'+p.id,nj)}});

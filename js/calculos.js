@@ -27,7 +27,7 @@ function calc(pid){const P=D.part[pid];if(!P)return null;const c=course(P.course
   const full=R.length>0&&R.every(r=>r.n===nh);
   /* Si alguien abandona, desde ese hoyo ya no hay puntos para nadie: lo que queda solo cuenta Stableford */
   const abs=ps.map(p=>({p,ab:abOf(pid,p.id)})).filter(x=>x.ab&&H.includes(x.ab)).sort((a,b)=>a.ab-b.ab),abH=abs.length?abs[0].ab:null,ptH=abH?H.filter(h=>h<abH):H;
-  const mode=P.mode==='match'?'match':'puntos',match=mode==='match'?matchCalc(P,R,H,med):null;
+  const mode=P.mode==='match'||P.mode==='match1'?P.mode:'puntos',match=mode==='match'?matchCalc(P,R,H,med):mode==='match1'?match1Calc(R,H,med):null;
   let ptsOk=false;
   if(table&&!match){if(rep==='hoyo'){const tot=R.map(()=>0);let any=false;
       /* En cada hoyo gana quien hace menos golpes (netos o brutos). Quien raya queda último del hoyo; si rayan varios, empatan. */
@@ -37,7 +37,7 @@ function calc(pid){const P=D.part[pid];if(!P)return null;const c=course(P.course
     else{const common=ptH.filter(h=>R.every(r=>r.hs[h-1]));
       if(common.length){const v=R.map(r=>common.reduce((a,h)=>a+(med==='stb'?r.hs[h-1].stb:med==='bruto'?r.hs[h-1].gross:r.hs[h-1].net),0));const pt=rankPts(v,table,med!=='stb');if(pt){R.forEach((r,i)=>r.pts=pt[i]);ptsOk=true}}}}
   const order=R.map((r,i)=>i).sort((a,b)=>ptsOk&&R[b].pts!==R[a].pts?R[b].pts-R[a].pts:R[b].sb-R[a].sb||R[a].ne-R[b].ne);
-  return{P,c,H,nh,R,full,ptsOk,rep,med,table,order,abH,abBy:abs.length?abs[0].p:null,mode,match}}
+  return{pid,P,c,H,nh,R,full,ptsOk,rep,med,table,order,abH,abBy:abs.length?abs[0].p:null,mode,match}}
 /* Match de parejas a mejor y peor bola: en cada hoyo 1 punto para la pareja con la mejor bola y 1 para la que NO tiene la peor.
    Si empatan la mejor (o la peor), ese punto no es para nadie. Raya = la peor posible. */
 function matchCalc(P,R,H,med){const pr=P.pairs;if(!Array.isArray(pr)||pr.length!==2)return null;
@@ -47,8 +47,12 @@ function matchCalc(P,R,H,med){const pr=P.pairs;if(!Array.isArray(pr)||pr.length!
     const bA=Math.min(...A),bB=Math.min(...B),wA=Math.max(...A),wB=Math.max(...B);const a=(bA<bB?1:0)+(wA<wB?1:0),b=(bB<bA?1:0)+(wB<wA?1:0);
     holes[h]={a,b,best:bA<bB?'a':bB<bA?'b':'=',worst:wA<wB?'a':wB<wA?'b':'='};pa+=a;pb+=b;n++}
   return{ix,ids:pr,pa,pb,n,holes}}
-function summary(C){const res={};C.R.forEach(r=>{res[r.p.id]={n:r.n,br:r.br,ne:r.ne,sb:r.sb,pts:r.pts,c:r.cnt,pp:[r.pp[3],r.pp[4],r.pp[5]]}});
-  const o={res,full:C.full,nh:C.nh,ptsOk:C.ptsOk};if(C.match)o.match={ids:C.match.ids,pa:C.match.pa,pb:C.match.pb,n:C.match.n};return o}
+/* Match individual (1 contra 1): cada hoyo lo gana quien hace menos golpes (netos); empate, nadie */
+function match1Calc(R,H,med){if(R.length!==2)return null;const val=x=>x.x?1e3:med==='bruto'?x.gross:x.net;let pa=0,pb=0,n=0;const holes={};
+  for(const h of H){const a=R[0].hs[h-1],b=R[1].hs[h-1];if(!a||!b)continue;const A=val(a),B=val(b);holes[h]={a:A<B?1:0,b:B<A?1:0};pa+=holes[h].a;pb+=holes[h].b;n++}
+  return{one:true,ix:[[0],[1]],ids:[[R[0].p.id],[R[1].p.id]],pa,pb,n,holes,left:H.length-n}}
+function summary(C){const res={};C.R.forEach(r=>{res[r.p.id]={n:r.n,br:r.br,ne:r.ne,sb:r.sb,pts:r.pts,c:r.cnt,pp:[r.pp[3],r.pp[4],r.pp[5]]};const ab=abOf(C.pid,r.p.id);if(ab)res[r.p.id].ab=ab});
+  const o={res,full:C.full,nh:C.nh,ptsOk:C.ptsOk};if(C.match)o.match={ids:C.match.ids,pa:C.match.pa,pb:C.match.pb,n:C.match.n,one:!!C.match.one};o.mode=C.mode;return o}
 let sumT={};function syncSummary(pid){if(!writable())return;const C=calc(pid);if(!C)return;const s=summary(C),P=D.part[pid];
   if(JSON.stringify(s)===JSON.stringify(P.sum||null))return;clearTimeout(sumT[pid]);sumT[pid]=setTimeout(()=>{const P2=D.part[pid];if(!P2)return;const s2=summary(calc(pid));if(JSON.stringify(s2)===JSON.stringify(P2.sum||null))return;P2.sum=s2;put('partidas/'+pid,P2)},1500)}
 const scCls=(r)=>!r?'':r.x?'x':r.d<=-2?'eg':r.d===-1?'bi':r.d===0?'':r.d===1?'bo':r.d===2?'db':'tb';
