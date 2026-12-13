@@ -146,7 +146,11 @@ function vAjustes(){const t=cfg(),ed=writable(),dis=ed?'':' disabled';
   <section class="card"><h2>Compartir con el grupo</h2><p>Manda el enlace de esta página a quien quieras: cualquiera puede ver partidas y liga sin cuenta. Para apuntar hace falta el PIN del grupo, que solo se pone una vez en cada móvil.</p></section>
   <section class="card"><h2>Copia de seguridad</h2><p class="lbl">Descarga todas las partidas, jugadores y ajustes en un archivo. Guárdalo de vez en cuando.</p><button class="btn" data-a="backup" style="justify-self:start">Descargar copia</button></section>`}
 
-function render(){const y=window.scrollY;const v=S.view;const app=$('#app');
+/* Si algo falla al pintar, mejor un aviso con salida que una pantalla en blanco */
+function showFail(e){const app=$('#app');if(!app)return;app.innerHTML=`<section class="card fail" role="alert"><h2>Algo ha fallado al abrir la app</h2><p class="lbl">Prueba a recargar. Si sigue igual, borra lo guardado en este móvil: las partidas no se pierden, están guardadas para todo el grupo.</p><div class="row"><button class="btn pri" onclick="location.reload()">Recargar</button><button class="btn" onclick="try{localStorage.removeItem('sabados:cache')}catch(x){}location.reload()">Borrar lo guardado y recargar</button></div><p class="hint">Detalle: ${esc((e&&(e.message||e))||'desconocido').slice(0,200)}</p></section>`}
+window.addEventListener('error',ev=>{const app=$('#app');if(app&&!app.children.length)showFail(ev.error||ev.message)});
+function render(){try{render0()}catch(e){console.error(e);showFail(e)}}
+function render0(){const y=window.scrollY;const v=S.view;const app=$('#app');
   app.innerHTML=v==='partidas'?(S.form?vNew():S.pid?vPartida():vPartidas()):v==='liga'?vLiga():v==='jugadores'?vJug():vAjustes();
   $('#tabs').innerHTML=[['partidas','Partidas'],['liga','Liga'],['jugadores','Jugadores'],['ajustes','Ajustes']].map(([k,l])=>`<button data-a="tab" data-v="${k}"${k===v?' aria-current="page"':''}>${ICO[k]}<span>${l}</span></button>`).join('');
   $('#modal').innerHTML=S.confirm?`<div class="mbox"><div role="dialog" aria-modal="true" aria-label="Confirmar"><p>${esc(S.confirm.t)}</p><div class="row"><button class="btn" data-a="no">Cancelar</button>${S.confirm.ok2?`<button class="btn" data-a="yes2">${esc(S.confirm.ok2)}</button>`:''}<button class="btn danger" data-a="yes">${esc(S.confirm.ok)}</button></div></div></div>`:'';

@@ -154,3 +154,7 @@ ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:8px}ul.plain li{bor
 .kh summary{display:grid;grid-template-columns:34px 52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}.kh summary::-webkit-details-marker{display:none}
 .kh .hn{font:700 18px var(--head);text-align:center;background:var(--soft);border-radius:8px;padding:2px 0}.kh .kp{font-size:14px;color:var(--mut)}.kh .kn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kh summary b{font:700 18px var(--head)}
 .kh[open] summary .kn{color:var(--g)}.kh table{margin:0 0 10px}.kh tr.fewer td{opacity:.6}
+
+/* Móviles antiguos sin light-dark(): colores fijos según el modo */
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#F6F1E4;--card:#FFFCF3;--ink:#0F3B2D;--mut:#4E5F55;--line:#D8CFB8;--g:#0F3B2D;--gi:#F6F1E4;--soft:#ECE4CF;--flag:#B3261E;--gold:#7A5C1B;--r-eg:#8A6200;--r-bi:#B3261E;--r-bo:#1F5F8B;--r-db:#16305C;--warnbg:#FBF0D2;--warnln:#D9B867;--inbg:#FFFFFF}:root[data-theme="club"]{--bg:#0F3B2D;--card:#164A39;--ink:#F2EAD8;--mut:#C9C2AF;--line:#2F5E4C;--g:#D4B26A;--gi:#0F3B2D;--soft:#1B5040;--flag:#FF9C8C;--gold:#D4B26A;--r-eg:#E8C46A;--r-bi:#FF9C8C;--r-bo:#9CCBF0;--r-db:#C3D3F2;--warnbg:#3B3A1F;--warnln:#8C7534;--inbg:#123F31}}
+.fail{display:grid;gap:10px}
