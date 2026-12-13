@@ -8,7 +8,9 @@ function setScore(jid,delta){const P=D.part[S.pid];if(!P)return;const c=course(P
   const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[jid]||(cs[jid]={g:{}});cd.g=Object.assign({},cd.g);let g=cd.g[h];
   if(g==null||g==='X')g=delta>0?par:par-1;else g=Math.max(1,Math.min(15,g+delta));cd.g[h]=g;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${jid}`,cardDoc(cd))}
 function act(a,d){switch(a){
-  case 'tab':S.rfegMsg='';S.view=d.v;S.pid=null;S.form=null;S.player=null;S.newJ=null;S.editJ=null;render();window.scrollTo(0,0);return;
+  case 'kingNet':S.kingNet=d.v==='1';break;
+  case 'kingC':S.kingC=d.v;break;
+  case 'tab':if(d.v==='liga')loadAllCards();S.rfegMsg='';S.view=d.v;S.pid=null;S.form=null;S.player=null;S.newJ=null;S.editJ=null;render();window.scrollTo(0,0);return;
   case 'newP':S.rfegMsg='';S.form=newForm();S.newJ=null;render();window.scrollTo(0,0);return;
   case 'cancelNew':S.form=null;S.newJ=null;break;
   case 'nine':S.form.nine=d.v;break;

@@ -133,6 +133,8 @@ const GolfStore = {
       remove: (col, id) => sb.rpc('sabados_del', { p_pin: GolfStore.pin.get(), p_col: col, p_id: id })
     });
   },
+  // Lectura de golpe de muchos documentos (p. ej. todas las tarjetas, para el rey de cada hoyo)
+  async sabadosAll(colLike) { const { data, error } = await sb.from('sabados_docs').select('col,id,data').like('col', colLike).range(0, 9999); if (error) throw mapErr(error); return data || []; },
   // Hándicap desde el buscador público de la RFEG (función rfeg-handicap de Supabase)
   async rfegHandicaps(licencias) {
     const { data, error } = await sb.functions.invoke('rfeg-handicap', { body: { pin: GolfStore.pin.get(), licencias } });

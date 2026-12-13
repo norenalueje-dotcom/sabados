@@ -135,3 +135,28 @@ function recordsCard(L,y){if(!L.length)return '';const rec=[];const nm=id=>esc((
   const top=m=>Object.entries(m).sort((a,b)=>b[1]-a[1])[0];const te=top(ex),tr=top(rd);if(te)rec.push(['Más premios',`${nm(te[0])} · ${te[1]}`]);if(tr)rec.push(['🍺 Más rondas',`${nm(tr[0])} · ${tr[1]}`]);
   if(!rec.length)return '';
   return `<section class="card"><h2>Récords de la temporada</h2><ul class="recs">${rec.map(([k,v])=>`<li><span>${k}</span><b>${v}</b></li>`).join('')}</ul></section>`}
+
+/* ---------- rey de cada hoyo (medal: media de golpes por hoyo) ---------- */
+let ALLC=null;const KING_MIN=3;
+/* Trae de una vez todas las tarjetas guardadas (las partidas abiertas ya se escuchan en directo) */
+function loadAllCards(){if(!store||ALLC==='loading')return;ALLC='loading';
+  store.sabadosAll('partidas/%/tarjetas').then(rows=>{rows.forEach(r=>{const pid=r.col.split('/')[1];if(!pid)return;const cs=D.cards[pid]||(D.cards[pid]={});if(subs[pid]&&cs[r.id])return;cs[r.id]=r.data});ALLC='ok';saveCache();softRender()}).catch(()=>{ALLC='err';softRender()})}
+function kingCourses(y){const n={};Object.values(D.part).forEach(P=>{if((P.fecha||'').startsWith(String(y))&&course(P.courseId))n[P.courseId]=(n[P.courseId]||0)+1});return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+function kingData(y,cid,net){const c=course(cid),M={};
+  Object.entries(D.part).forEach(([pid,P])=>{if(!(P.fecha||'').startsWith(String(y))||P.courseId!==cid)return;const cs=D.cards[pid];if(!cs)return;const H=holesOf(P,c);
+    (P.players||[]).forEach(p=>{const cd=cs[p.id];if(!cd||!cd.g)return;const st=strokes(c,p.hj);
+      H.forEach(h=>{const g=cd.g[h];if(g==null)return;const gross=g==='X'?c.holes[h-1].par+st[h-1]+2:g,v=net?gross-st[h-1]:gross;
+        const m=M[h]||(M[h]={}),x=m[p.id]||(m[p.id]={id:p.id,n:(D.jug[p.id]||p).n,s:0,c:0});x.s+=v;x.c++})})});
+  return c.holes.map((H,i)=>{const h=i+1,all=Object.values(M[h]||{}).map(x=>Object.assign(x,{a:x.s/x.c})).sort((a,b)=>a.a-b.a||b.c-a.c),ok=all.filter(x=>x.c>=KING_MIN);
+    const best=ok.length?Math.round(ok[0].a*100):null,kings=ok.filter(x=>Math.round(x.a*100)===best);return{h,par:H.par,hcp:H.hcp,all,ok,kings}}).filter(x=>x.all.length)}
+function kingCard(y){const cs=kingCourses(y);if(!cs.length)return '';const cid=cs.includes(S.kingC)?S.kingC:cs[0],net=S.kingNet!==false,c=course(cid),K=kingData(y,cid,net);
+  const crowns={};K.forEach(k=>k.kings.forEach(x=>{crowns[x.n]=(crowns[x.n]||0)+1}));const cr=Object.entries(crowns).sort((a,b)=>b[1]-a[1]);
+  return `<section class="card"><h2>👑 Rey de cada hoyo</h2>
+   <div class="seg"><button data-a="kingNet" data-v="1" aria-pressed="${net}">Con hándicap</button><button data-a="kingNet" data-v="0" aria-pressed="${!net}">Scratch</button></div>
+   ${cs.length>1?`<div class="chips">${cs.map(id=>`<button class="chip sm" data-a="kingC" data-v="${esc(id)}" aria-pressed="${id===cid}">${esc(course(id).name)}</button>`).join('')}</div>`:`<p class="lbl">${esc(c.name)}</p>`}
+   ${ALLC==='loading'&&!K.length?'<p class="hint">Cargando las tarjetas…</p>':ALLC==='err'?'<p class="warn">No se han podido cargar todas las tarjetas. Prueba más tarde.</p>':''}
+   ${cr.length?`<p class="crowns">${cr.map(([n,v])=>`<span><b>${esc(n)}</b> ${v} 👑</span>`).join('')}</p>`:K.length?`<p class="note">Aún nadie ha jugado ${KING_MIN} veces el mismo hoyo. Cuando haya más vueltas, aquí sale quién manda en cada hoyo.</p>`:''}
+   <div class="kings">${K.map(k=>`<details class="kh"><summary><span class="hn">${k.h}</span><span class="kp">Par ${k.par}</span><span class="kn">${k.kings.length?k.kings.map(x=>esc(x.n)).join(' y '):'<span class="mut">—</span>'}</span><b>${k.kings.length?f2(k.kings[0].a):''}</b></summary>
+     <table class="tbl"><tbody>${k.all.map(x=>`<tr class="${x.c<KING_MIN?'fewer':''}"><td class="l nm">${esc(x.n)}</td><td>${f2(x.a)}</td><td class="mut">${x.c} vuelta${x.c>1?'s':''}</td></tr>`).join('')}</tbody></table></details>`).join('')}</div>
+   ${how('Cómo se calcula',`<p>Media de golpes en cada hoyo, como en medal: ${net?'con hándicap se cuentan los golpes netos (restando los que recibe cada uno en ese hoyo)':'en scratch se cuentan los golpes brutos, sin hándicap'}. Gana la media más baja.</p><p>Para ser rey hay que haber jugado el hoyo al menos ${KING_MIN} veces esta temporada. Si empatan, comparten la corona. Una raya cuenta como doble bogey neto. Toca un hoyo para ver a todos.</p>`)}</section>`}
+const f2=v=>v.toFixed(2).replace('.',',');
