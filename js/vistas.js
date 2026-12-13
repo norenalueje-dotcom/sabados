@@ -153,7 +153,7 @@ function render(){try{render0()}catch(e){console.error(e);showFail(e)}}
 function render0(){const y=window.scrollY;const v=S.view;const app=$('#app');
   app.innerHTML=v==='partidas'?(S.form?vNew():S.pid?vPartida():vPartidas()):v==='liga'?vLiga():v==='jugadores'?vJug():vAjustes();
   $('#tabs').innerHTML=[['partidas','Partidas'],['liga','Liga'],['jugadores','Jugadores'],['ajustes','Ajustes']].map(([k,l])=>`<button data-a="tab" data-v="${k}"${k===v?' aria-current="page"':''}>${ICO[k]}<span>${l}</span></button>`).join('');
-  $('#modal').innerHTML=S.confirm?`<div class="mbox"><div role="dialog" aria-modal="true" aria-label="Confirmar"><p>${esc(S.confirm.t)}</p><div class="row"><button class="btn" data-a="no">Cancelar</button>${S.confirm.ok2?`<button class="btn" data-a="yes2">${esc(S.confirm.ok2)}</button>`:''}<button class="btn danger" data-a="yes">${esc(S.confirm.ok)}</button></div></div></div>`:'';
+  $('#modal').innerHTML=S.confirm?`<div class="mbox"><div role="dialog" aria-modal="true" aria-label="Confirmar"><p>${esc(S.confirm.t)}</p><div class="row"><button class="btn" data-a="no">${esc(S.confirm.no||'Cancelar')}</button>${S.confirm.ok2?`<button class="btn" data-a="yes2">${esc(S.confirm.ok2)}</button>`:''}<button class="btn danger" data-a="yes">${esc(S.confirm.ok)}</button></div></div></div>`:'';
   if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
   const strip=app.querySelector('.holes'),on=strip&&strip.querySelector('.hc.on');if(on){const a=strip.getBoundingClientRect(),b=on.getBoundingClientRect();strip.scrollLeft+=(b.left+b.width/2)-(a.left+a.width/2)}
   if(S.pid&&D.part[S.pid])syncSummary(S.pid)}

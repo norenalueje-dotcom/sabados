@@ -62,7 +62,7 @@ function act(a,d){switch(a){
   case 'player':S.player=d.id||null;render();window.scrollTo(0,0);return;
   case 'no':S.confirm=null;break;
   case 'yes2':{const C=S.confirm;S.confirm=null;if(C&&C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,cardDoc(cd))}break}
-  case 'yes':{const C=S.confirm;S.confirm=null;if(!C)break;
+  case 'yes':{const C=S.confirm;S.confirm=null;if(!C)break;if(C.a==='leave'){leaveApp();return}
     if(C.a==='archJ2'){const j=D.jug[C.id];if(j){const nj=Object.assign({},j,{arch:true,updatedAt:Date.now()});D.jug[C.id]=nj;put('jugadores/'+C.id,nj)}S.newJ=null;S.editJ=null}
     else if(C.a==='delP2'){const P=D.part[C.id];if(P){(P.players||[]).forEach(p=>del(`partidas/${C.id}/tarjetas/${p.id}`));if((D.cards[C.id]||{})._x)del(`partidas/${C.id}/tarjetas/_x`)}delete D.part[C.id];delete D.cards[C.id];del('partidas/'+C.id);S.pid=null;S.pedit=false}
     else if(C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g,{[S.hole]:'X'});cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,cardDoc(cd))}

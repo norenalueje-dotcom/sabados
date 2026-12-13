@@ -25,4 +25,14 @@ function freshCheck(){try{const mine=[...document.scripts].map(x=>/\?v=(\d+)/.ex
   fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=/\?v=(\d+)/.exec(t);
     if(m&&m[1]>mine[1]&&sessionStorage.getItem('sab:upd')!==m[1]){sessionStorage.setItem('sab:upd',m[1]);location.replace(location.pathname+'?v='+m[1]+location.hash)}}).catch(()=>{})}catch(e){}}
 freshCheck();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')freshCheck()});
+/* Botón «atrás» del móvil: dentro de la app vuelve a la pantalla anterior; en la portada pregunta antes de salir */
+let LEAVE=false,GUARD=false;
+/* Se añade una entrada al historial tras el primer toque (si no, el navegador se la salta al ir atrás) */
+const guard=()=>{if(GUARD)return;try{history.pushState({app:1},'');GUARD=true}catch(e){}};
+document.addEventListener('pointerdown',guard,true);
+function goUp(){if(S.confirm){S.confirm=null;render();return true}if(S.form){act('cancelNew',{});return true}if(S.pid){act('back',{});return true}if(S.player){act('player',{id:''});return true}if(S.view!=='partidas'){act('tab',{v:'partidas'});return true}return false}
+window.addEventListener('popstate',()=>{GUARD=false;if(LEAVE)return;if(goUp()){guard();return}S.confirm={t:'¿Seguro que quieres salir de la app?',ok:'Salir',no:'Quedarme',a:'leave'};guard();render()});
+function leaveApp(){LEAVE=true;render();history.go(-2);setTimeout(()=>{LEAVE=false;GUARD=false;guard();toast('Para salir, cierra la pestaña del navegador')},600)}
+/* Si queda algo por guardar, el navegador avisa antes de cerrar la página */
+window.addEventListener('beforeunload',e=>{if(Object.values(Q).some(q=>q.busy||q.next)){e.preventDefault();e.returnValue=''}});
 boot();
