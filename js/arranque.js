@@ -10,7 +10,7 @@ const LOADED={cfg:false,part:false};let migDone=false;
 function migrateV2(){if(migDone||!writable()||!LOADED.cfg||!LOADED.part)return;migDone=true;const c=cfg();if(c.v2)return;
   const nc=Object.assign({},c,{rep:'hoyo',med:'neto',v2:true,updatedAt:Date.now()});D.cfg=nc;put('config/grupo',nc);
   for(const [id,P] of Object.entries(D.part)){if(!P||P.__del)continue;if((P.rep||'partida')==='partida'&&(P.med||'stb')==='stb'){P.rep='hoyo';P.med='neto';put('partidas/'+id,P)}}softRender()}
-async function boot(){loadCache();render();
+async function boot(){loadCache();{const m=/^#p=(.+)$/.exec(location.hash);if(m){S.pid=decodeURIComponent(m[1]);S.ptab='res';history.replaceState(null,'',location.pathname)}}render();
   setSync('wait');
   store=await window.storeReady;if(!store){setSync('local');loading=false;render();return}
   db=store.sabados();canWrite=!!store.pin.get();

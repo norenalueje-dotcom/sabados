@@ -6,7 +6,7 @@ function newForm(){const last=Object.values(D.part).sort((a,b)=>(b.fecha||'').lo
 function addFormPlayer(id){const j=D.jug[id];if(!j)return;const F=S.form;if(F.players.some(p=>p.id===id))return;F.players.push({id,n:j.n,hi:j.hi??null,sx:j.sx||'M',tee:j.tee&&course(F.courseId).tees.some(t=>t.name===j.tee)?j.tee:F.tee,hjMan:null})}
 function setScore(jid,delta){const P=D.part[S.pid];if(!P)return;const c=course(P.courseId),h=S.hole,par=c.holes[h-1].par;
   const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[jid]||(cs[jid]={g:{}});cd.g=Object.assign({},cd.g);let g=cd.g[h];
-  if(g==null||g==='X')g=delta>0?par:par-1;else g=Math.max(1,Math.min(15,g+delta));cd.g[h]=g;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${jid}`,{g:cd.g,updatedAt:cd.updatedAt})}
+  if(g==null||g==='X')g=delta>0?par:par-1;else g=Math.max(1,Math.min(15,g+delta));cd.g[h]=g;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${jid}`,cardDoc(cd))}
 function act(a,d){switch(a){
   case 'tab':S.rfegMsg='';S.view=d.v;S.pid=null;S.form=null;S.player=null;S.newJ=null;S.editJ=null;render();window.scrollTo(0,0);return;
   case 'newP':S.rfegMsg='';S.form=newForm();S.newJ=null;render();window.scrollTo(0,0);return;
@@ -35,6 +35,12 @@ function act(a,d){switch(a){
   case 'hole':S.hole=+d.n;render();window.scrollTo(0,0);return;
   case 'hole2':S.hole=+d.n;S.ptab='hoyo';render();window.scrollTo(0,0);return;
   case 'g':if(!writable())return;setScore(d.j,Number(d.v));break;
+  case 'gs':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);cd.g[S.hole]=Number(d.v);cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));break}
+  case 'gmore':{S.more=S.more||{};const k=d.j+'@'+S.hole;S.more[k]=!S.more[k];break}
+  case 'theme':setTheme(themeNow()==='club'?'sol':'club');break;
+  case 'share':{const C=calc(S.pid);if(!C)return;const t=shareText(C);
+    if(navigator.share){navigator.share({text:t}).catch(()=>{});return}
+    window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener');return}
   /* Abandono: desde este hoyo, los hoyos que le queden sin apuntar cuentan como raya (queda último en ellos) */
   case 'gab':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);
     if(cd.ab&&+d.v===0)delete cd.ab;else cd.ab=S.hole;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));render();return}
@@ -49,11 +55,11 @@ function act(a,d){switch(a){
   case 'sort':S.sort=d.v;break;
   case 'player':S.player=d.id||null;render();window.scrollTo(0,0);return;
   case 'no':S.confirm=null;break;
-  case 'yes2':{const C=S.confirm;S.confirm=null;if(C&&C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,{g:cd.g,updatedAt:cd.updatedAt})}break}
+  case 'yes2':{const C=S.confirm;S.confirm=null;if(C&&C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,cardDoc(cd))}break}
   case 'yes':{const C=S.confirm;S.confirm=null;if(!C)break;
     if(C.a==='archJ2'){const j=D.jug[C.id];if(j){const nj=Object.assign({},j,{arch:true,updatedAt:Date.now()});D.jug[C.id]=nj;put('jugadores/'+C.id,nj)}S.newJ=null;S.editJ=null}
     else if(C.a==='delP2'){const P=D.part[C.id];if(P)(P.players||[]).forEach(p=>del(`partidas/${C.id}/tarjetas/${p.id}`));delete D.part[C.id];delete D.cards[C.id];del('partidas/'+C.id);S.pid=null;S.pedit=false}
-    else if(C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g,{[S.hole]:'X'});cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,{g:cd.g,updatedAt:cd.updatedAt})}
+    else if(C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g,{[S.hole]:'X'});cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,cardDoc(cd))}
     break}
   case 'noop':return;
   case 'rfegOpen':{const lic=String(d.lic||'').trim();let ok=false;if(lic&&navigator.clipboard){navigator.clipboard.writeText(lic).catch(()=>{});ok=true}
@@ -74,7 +80,7 @@ function act(a,d){switch(a){
   case 'backup':{const blob=new Blob([JSON.stringify({app:'golf-sabados',exportada:new Date().toISOString(),config:D.cfg,jugadores:D.jug,partidas:D.part,tarjetas:D.cards},null,1)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='golf-sabados-copia-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}
   default:return}
   render()}
-function openP(id){S.pid=id;S.ptab='hoyo';S.pedit=false;const C=calc(id);if(C){let h=C.H[0];for(let i=0;i<C.H.length;i++){if(C.R.every(r=>r.hs[C.H[i]-1]))h=C.H[Math.min(C.H.length-1,i+1)];else break}S.hole=h}subCards(id);render();window.scrollTo(0,0)}
+function openP(id){S.pid=id;S.ptab='hoyo';S.pedit=false;const C=calc(id);if(C)S.hole=nextHole(C);if(C&&C.full)S.ptab='res';subCards(id);render();window.scrollTo(0,0)}
 const cardDoc=cd=>Object.assign({g:cd.g,updatedAt:cd.updatedAt},cd.ab?{ab:cd.ab}:{});
 function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),3500)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;

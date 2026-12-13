@@ -1,12 +1,12 @@
 // Golf de los sábados · Pantallas
 'use strict';
 /* ---------- vistas ---------- */
-function header(t,sub){return `<header class="hd"><h1>${esc(t)}</h1>${sub?`<p class="lbl">${sub}</p>`:''}<p class="sync" id="sync">${esc(syncTxt())}</p></header>${!writable()?`<div class="warn">Puedes ver todo. Para apuntar resultados, pon el PIN del grupo.<br><button class="btn sm" data-a="tab" data-v="ajustes">Poner el PIN</button></div>`:''}`}
+function header(t,sub){return `<header class="hd"><h1>${esc(t)}</h1>${themeBtn()}${sub?`<p class="lbl">${sub}</p>`:''}<p class="sync" id="sync">${esc(syncTxt())}</p></header>${!writable()?`<div class="warn">Puedes ver todo. Para apuntar resultados, pon el PIN del grupo.<br><button class="btn sm" data-a="tab" data-v="ajustes">Poner el PIN</button></div>`:''}`}
 function vPartidas(){const ps=Object.entries(D.part).sort((a,b)=>(b[1].fecha||'').localeCompare(a[1].fecha||'')||(b[1].creada||0)-(a[1].creada||0));
-  return header(cfg().nombre,`${ps.length} partida${ps.length===1?'':'s'}`)+
+  return header(cfg().nombre,`${ps.length} partida${ps.length===1?'':'s'}`)+liveCard(ps)+
   (writable()?`<button class="btn pri big" data-a="newP">Nueva partida</button>`:'')+
   (Object.keys(D.jug).length===0&&writable()?`<p class="note">Empieza por añadir a los jugadores del grupo en <b>Jugadores</b>, con su hándicap.</p>`:'')+
-  (ps.length?`<ul class="list">${ps.map(([id,P])=>{const c=course(P.courseId),s=P.sum;let win='';
+  (ps.length?`<ul class="list">${ps.map(([id,P])=>{const c=course(P.courseId),s=sumOf(id);let win='';
     if(s&&s.match&&(P.pairs||s.match.one)){const nm=k=>(P.pairs||s.match.ids)[k].map(id=>((P.players||[]).find(p=>p.id===id)||{}).n||'').join(' y ');if(s.match.n)win=s.match.pa===s.match.pb?`Empate ${ptsTxt(s.match.pa)}–${ptsTxt(s.match.pb)}`:`${esc(nm(s.match.pa>s.match.pb?0:1))} · ${ptsTxt(Math.max(s.match.pa,s.match.pb))}–${ptsTxt(Math.min(s.match.pa,s.match.pb))}`}
     else if(s&&s.res){const arr=(P.players||[]).map(p=>({p,r:s.res[p.id]})).filter(x=>x.r);if(arr.length){arr.sort((a,b)=>s.ptsOk&&b.r.pts!==a.r.pts?b.r.pts-a.r.pts:b.r.sb-a.r.sb);win=`${esc(arr[0].p.n)} · ${s.ptsOk?ptsTxt(arr[0].r.pts)+' pts':arr[0].r.sb+' stb'}`}}
     return `<li><button class="item" data-a="openP" data-id="${esc(id)}"><b>${esc(fdate(P.fecha))}</b><small>${esc(c?c.name:'Campo')} · ${(P.players||[]).map(p=>esc(p.n)).join(', ')}</small><span class="r">${win?`<small>${s&&s.full?'Ganador':'Va ganando'}</small>${win}`:'<small>Sin empezar</small>'}</span></button></li>`}).join('')}</ul>`
@@ -27,7 +27,7 @@ function vNew(){const F=S.form,c=course(F.courseId);const js=Object.entries(D.ju
      <label class="f">Hándicap<input class="in num" inputmode="decimal" data-pf="${i}.hi" value="${esc(p.hi==null?'':fmtHi(p.hi))}"></label>
      <label class="f">${F.nine==='18'?'De juego':'De juego 18 h'}<input class="in num" inputmode="numeric" data-pf="${i}.hj" value="${esc(p.hjMan!=null?fmtHj(p.hjMan):'')}" placeholder="${esc(auto==null?'–':fmtHj(auto))}"></label></div>`}).join('')}</div>
      ${F.players.some(p=>(D.jug[p.id]||{}).lic)?'<p class="hint">«Ver en la RFEG» abre su buscador con la licencia copiada: pégala y pon aquí el hándicap si ha cambiado.</p>':''}
-     <p class="hint">Revisa el hándicap de cada uno: si lo cambias aquí, queda guardado para las siguientes. El de juego sale solo con las barras y el ${t.pct}% del hándicap; escribe otro número si queréis jugar con otro.${F.nine!=='18'?' En 9 hoyos se usa el de juego de 18 y cada uno recibe los golpes que le tocan en esos hoyos según el hándicap de cada hoyo.':''}</p>`:''}
+     ${how('Sobre los hándicaps',`<p>Si cambias el hándicap de alguien aquí, queda guardado para las siguientes partidas.</p><p>El de juego sale solo con las barras y el ${t.pct}% del hándicap; escribe otro número si queréis jugar con otro.</p>${F.nine!=='18'?'<p>En 9 hoyos se usa el de juego de 18 y cada uno recibe los golpes que le tocan en esos hoyos, según el hándicap de cada hoyo.</p>':''}`)}`:''}
   </section>
   <section class="card"><h2>Tipo de partida</h2><div class="seg">${[['puntos','Puntos'],['match1','Match individual'],['match','Match parejas']].map(([v,l])=>`<button data-a="pmode" data-v="${v}" aria-pressed="${(F.mode||'puntos')===v}">${l}</button>`).join('')}</div>
    ${F.mode==='match1'?(n!==2?'<p class="note">El match individual es 1 contra 1: elige 2 jugadores arriba.</p>':'<p class="hint">Con hándicap: cada hoyo lo gana quien hace menos golpes netos (1 punto); si empatan, nadie. Gana quien gane más hoyos.</p>'):''}
@@ -61,18 +61,12 @@ function ptsTable(C){if(!C.ptsOk||C.rep!=='hoyo')return '';const HL=C.H.filter(h
   const rs=C.order.map(i=>C.R[i]);const mn=Math.min(...rs.map(r=>r.ptsRaw));
   return `<div class="scroll"><table class="tbl ptb"><thead><tr><th class="l">Hoyo</th><th>Total</th>${HL.map(h=>`<th><button class="sortb" data-a="hole2" data-n="${h}" aria-label="Ir al hoyo ${h}">${h}</button></th>`).join('')}<th>Suma</th></tr></thead>
    <tbody>${rs.map(r=>`<tr><td class="l nm">${esc(r.p.n)}</td><td class="tot"><b>${ptsTxt(r.pts)}</b></td>${HL.map(h=>{const v=r.hs[h-1].pts;return `<td class="${v===Math.max(...C.R.map(x=>x.hs[h-1].pts))&&v>0?'hw':''}">${ptsTxt(v)}</td>`}).join('')}<td class="mut">${ptsTxt(r.ptsRaw)}</td></tr>`).join('')}</tbody></table></div>
-   <p class="hint">Total: la suma menos la del último${mn?` (${ptsTxt(mn)})`:''}, para que el último quede a 0.</p>`}
+   ${mn?`<p class="hint">Total = suma − ${ptsTxt(mn)} (lo del último), para que el último quede a 0.</p>`:''}`}
 function vHole(C){const{P,c,nh}=C,HL=C.H,h=HL.includes(S.hole)?S.hole:HL[0],k=HL.indexOf(h),H=c.holes[h-1],ed=writable();
   const tees=[...new Set(P.players.map(p=>p.tee))];const m=tees.map(t=>{const x=c.tees.find(y=>y.name===t);return x&&x.m?`${x.m[h-1]} m${tees.length>1?' ('+t+')':''}`:''}).filter(Boolean).join(' · ');
   return `<div class="holes" role="group" aria-label="Hoyos">${HL.map(n=>`<button class="hc${n===h?' on':''}${C.R.every(r=>r.hs[n-1])?' done':''}" data-a="hole" data-n="${n}" aria-label="Hoyo ${n}${C.R.every(r=>r.hs[n-1])?', apuntado':''}">${n}</button>`).join('')}</div>
   <section class="card"><div class="hinfo"><h2>Hoyo ${h}</h2><span>Par <b>${H.par}</b></span><span>Hcp <b>${H.hcp}</b></span>${m?`<span>${esc(m)}</span>`:''}</div>
-  ${C.R.map((r,i)=>{const g=gOf(S.pid,r.p.id,h),res=r.hs[h-1],s=r.st[h-1];
-    const ab=abOf(S.pid,r.p.id);
-    return `<div class="prow${ab?' ab':''}"><div class="pname"><b>${esc(r.p.n)}</b>${ab?`<span class="abt">Abandonó en el hoyo ${ab}</span>`:''}<small>HJ ${esc(fmtHj(r.p.hj))}${s>0?` · recibe <span class="dots" aria-label="${s} golpe${s>1?'s':''}">${'●'.repeat(s)}</span>`:s<0?` · da ${-s}`:''}</small></div>
-     <div class="stepper">${ed?`<button class="step" data-a="g" data-j="${esc(r.p.id)}" data-v="-1" aria-label="${esc(r.p.n)}: un golpe menos">−</button>`:''}<span class="val${g==null?' mut':''}" aria-label="${esc(r.p.n)}: ${g==null?'sin apuntar':g==='X'?'rayado':g+' golpes'}">${g==null?'–':g==='X'?'X':g}</span>${ed?`<button class="step" data-a="g" data-j="${esc(r.p.id)}" data-v="1" aria-label="${esc(r.p.n)}: un golpe más">+</button><button class="step raya${g==='X'?' on':''}" data-a="gxr" data-j="${esc(r.p.id)}" aria-pressed="${g==='X'}" aria-label="${esc(r.p.n)}: raya">Raya</button>`:''}</div>
-     <div class="pres">${res?`<span>${res.x?'<b>Raya</b>':`Neto <b>${res.net}</b>`}</span>${C.match?'':`<span><b>${res.stb}</b> stb</span>`}${res.pts!=null&&C.rep==='hoyo'?`<span><b>${ptsTxt(res.pts)}</b> pts</span>`:''}`:`<span>${ed?'Toca + para apuntar (empieza en el par)':'Sin apuntar'}</span>`}
-      ${ed&&g!=null&&!(ab&&h>=ab&&gOf(S.pid,r.p.id,h)==='X'&&!(cardsOf(S.pid)[r.p.id].g||{})[h])?`<button class="lnk" data-a="gdel" data-j="${esc(r.p.id)}">Borrar</button>`:''}
-      ${ed?(ab?`<button class="lnk" data-a="gab" data-j="${esc(r.p.id)}" data-v="0">Deshacer abandono</button>`:`<button class="lnk" data-a="gab" data-j="${esc(r.p.id)}" data-v="1">Abandona</button>`):''}</div></div>`}).join('')}
+  ${C.R.map(r=>pRow(C,r,h,H.par,ed)).join('')}
   </section>
   <div class="grid2">${k>0?`<button class="btn big" data-a="hole" data-n="${HL[k-1]}">‹ Hoyo ${HL[k-1]}</button>`:'<span></span>'}${k<HL.length-1?`<button class="btn pri big" data-a="hole" data-n="${HL[k+1]}">Hoyo ${HL[k+1]} ›</button>`:`<button class="btn pri big" data-a="ptab" data-v="res">Ver resultado</button>`}</div>
   ${C.match?`<section class="card"><h2>Match</h2>${matchCard(C,h)}</section>`:''}
@@ -90,15 +84,15 @@ function vCard(C){const{c,nh,R}=C,HL=C.H;const sub=(a,b,lab)=>`<tr class="sub"><
   <tfoot><tr><td class="l">Bruto</td><td>${HL.reduce((a,n)=>a+c.holes[n-1].par,0)}</td>${R.map(r=>`<td>${r.n?r.br:''}</td>`).join('')}</tr><tr><td class="l">Neto</td><td></td>${R.map(r=>`<td>${r.n?r.ne:''}</td>`).join('')}</tr><tr><td class="l">Stableford</td><td></td>${R.map(r=>`<td>${r.n?r.sb:''}</td>`).join('')}</tr>${C.ptsOk?`<tr><td class="l">Puntos</td><td></td>${R.map(r=>`<td>${ptsTxt(r.pts)}</td>`).join('')}</tr>`:''}</tfoot></table></div>
   <p class="hint">Círculo: birdie (doble, eagle). Cuadrado: bogey (doble, doble bogey; relleno, triple o más). X: rayado.</p></section>`}
 function vRes(C){const{R,order,full}=C,ed=writable();const top=R[order[0]];
-  const tb=C.table;const how=tb&&tb.length===R.length?`Reparto ${tb.join('-')} ${C.rep==='hoyo'?'por hoyo, con '+(C.med==='bruto'?'golpes brutos':'golpes netos'):'en la partida, por '+({stb:'Stableford',neto:'golpes netos',bruto:'golpes brutos'}[C.med])}. Empates: se suman los puntos de los puestos empatados y se reparten a partes iguales.`:'Sin reparto de puntos para este número de jugadores: orden por Stableford.';
+  const tb=C.table;const howTxt=tb&&tb.length===R.length?`Reparto ${tb.join('-')} ${C.rep==='hoyo'?'por hoyo, con '+(C.med==='bruto'?'golpes brutos':'golpes netos'):'en la partida, por '+({stb:'Stableford',neto:'golpes netos',bruto:'golpes brutos'}[C.med])}. Empates: se suman los puntos de los puestos empatados y se reparten a partes iguales.`:'Sin reparto de puntos para este número de jugadores: orden por Stableford.';
   if(C.match){const M=C.match,HL=C.H.filter(h=>M.holes[h]);return `<section class="card"><h2>${M.one?'Match individual':'Match de parejas'}</h2>${matchCard(C,null)}
     ${HL.length?`<div class="scroll"><table class="tbl ptb"><thead><tr><th class="l">Hoyo</th><th>Total</th>${HL.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${[0,1].map(k=>`<tr><td class="l nm">${esc(M.one?C.R[k].p.n:pairName(C,k))}</td><td class="tot"><b>${ptsTxt(k?M.pb:M.pa)}</b></td>${HL.map(h=>{const v=k?M.holes[h].b:M.holes[h].a,o=k?M.holes[h].a:M.holes[h].b;return `<td class="${v>o?'hw':''}">${v}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:''}
-    <p class="hint">${M.one?'Hoyo a hoyo':'A mejor y peor bola'} con ${C.med==='bruto'?'golpes brutos':'hándicap (golpes netos)'}. ${M.one?'Raya pierde el hoyo.':'Raya cuenta como la peor bola.'}</p></section>
+    ${shareBtn(C)}<p class="hint">${M.one?'Hoyo a hoyo':'A mejor y peor bola'} con ${C.med==='bruto'?'golpes brutos':'hándicap (golpes netos)'}. ${M.one?'Raya pierde el hoyo.':'Raya cuenta como la peor bola.'}</p></section>
 `}
-  return `<section class="card">${top&&top.n?`<p class="win">${full?'Gana':'Va ganando'} ${esc(top.p.n)}</p>`:''}${abNote(C)}${!full?`<p class="hint">Provisional: ${C.rep==='partida'&&C.ptsOk?'los puntos se calculan con los hoyos que han apuntado todos':'faltan hoyos por apuntar'}.</p>`:''}
+  return `<section class="card">${top&&top.n?`<div class="podium"><span class="k">${full?'Ganador':'Va ganando'}</span><b>${esc(top.p.n)}</b><span>${C.ptsOk?ptsTxt(top.pts)+' puntos · ':''}${top.sb} Stableford</span></div>`:''}${abNote(C)}${!full?`<p class="hint">Provisional: ${C.rep==='partida'&&C.ptsOk?'los puntos se calculan con los hoyos que han apuntado todos':'faltan hoyos por apuntar'}.</p>`:''}
   <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Jugador</th><th>HJ${C.P.nine?' 18 h':''}</th><th>Recibe</th><th>Bruto</th><th>Neto</th><th>Stb</th>${C.ptsOk?'<th>Puntos</th>':''}</tr></thead>
   <tbody>${order.map((i,k)=>{const r=R[i];return `<tr><td>${k+1}</td><td class="l nm">${esc(r.p.n)}</td><td>${esc(fmtHj(r.p.hj))}</td><td>${C.H.reduce((a,h)=>a+r.st[h-1],0)}</td><td>${r.n?r.br:'–'}</td><td>${r.n?r.ne:'–'}</td><td><b>${r.n?r.sb:'–'}</b></td>${C.ptsOk?`<td><b>${ptsTxt(r.pts)}</b></td>`:''}</tr>`}).join('')}</tbody></table></div>
-  ${ptsTable(C)}<p class="hint">${esc(how)}${C.rep==='hoyo'&&C.ptsOk?' Al total se le resta lo del último, que queda a 0.':''}</p></section>
+  ${ptsTable(C)}${shareBtn(C)}${how('Cómo se reparten los puntos',`<p>${esc(howTxt)}${C.rep==='hoyo'&&C.ptsOk?' Al total se le resta lo del último, que queda a 0.':''}</p>`)}</section>
   ${ed?`<section class="card"><button class="btn" data-a="pedit" aria-expanded="${S.pedit}" style="justify-self:start">${S.pedit?'Cerrar ajustes de la partida':'Ajustes de esta partida'}</button>${S.pedit?vPEdit(C):''}</section>`:''}`}
 function vPEdit(C){const{P,c}=C;return `<p class="hint">Cambia el hándicap de juego (de 18 hoyos) de alguien o cómo se reparten los puntos solo en esta partida.</p>
   ${P.players.map((p,i)=>`<div class="prow2" style="grid-template-columns:minmax(0,1fr) 90px"><div class="nm"><b>${esc(p.n)}</b><small>${esc(p.tee)} · hándicap ${esc(fmtHi(p.hi))}</small></div><label class="f">De juego<input class="in num" inputmode="numeric" data-ph="${i}" value="${esc(fmtHj(p.hj))}"></label></div>`).join('')}
@@ -122,9 +116,9 @@ function vLiga(){const years=[...new Set(Object.values(D.part).map(P=>(P.fecha||
   L.sort((a,b)=>val(b)-val(a)||(avg(b.sbN)??-1)-(avg(a.sbN)??-1)||b.wins-a.wins);
   if(S.player){const o=L.find(x=>x.id===S.player);if(o)return vPlayer(o,y)}
   return header('Liga',`Temporada ${esc(y)}`)+(years.length>1?`<div class="chips">${years.map(v=>`<button class="chip" data-a="season" data-v="${v}" aria-pressed="${v===y}">${v}</button>`).join('')}</div>`:'')+
-  (L.length?`<section class="card"><div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Jugador</th>${[['sb',`Stb por vuelta${L.length&&L[0].L!==18?' (9 h)':''}`],['pj','Vueltas'],['wins','Victorias']].map(([v,l])=>`<th><button class="sortb" data-a="sort" data-v="${v}" aria-pressed="${k===v}">${l}</button></th>`).join('')}</tr></thead>
-   <tbody>${L.map((o,i)=>`<tr><td>${i+1}</td><td class="l nm"><button class="sortb" data-a="player" data-id="${esc(o.id)}" style="text-decoration:underline">${esc(o.n)}</button></td><td><b>${dec(avg(o.sbN))}</b></td><td>${o.pj}</td><td>${o.wins}</td></tr>`).join('')}</tbody></table></div>
-   <p class="hint">Clasificación por la media de puntos Stableford por vuelta, para comparar aunque unos jueguen más que otros. Cuentan las vueltas completas de las partidas de puntos; no cuentan los match ni las vueltas en las que alguien abandona. Si mezcláis 9 y 18 hoyos, se pasa todo a la medida más habitual. Toca un nombre para ver sus estadísticas.</p></section>`:'<p class="note">Cuando juguéis partidas, aquí sale la clasificación de la temporada.</p>')}
+  (L.length?`<section class="card"><div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Jugador</th>${[['sb',`Media stb${L.length&&L[0].L!==18?' (9 h)':''}`],['pj','Vueltas'],['wins','Ganó']].map(([v,l])=>`<th><button class="sortb" data-a="sort" data-v="${v}" aria-pressed="${k===v}">${l}</button></th>`).join('')}</tr></thead>
+   <tbody>${L.map((o,i)=>`<tr><td><span class="medal${i===0?' m1':''}">${i+1}</span></td><td class="l nm"><button class="sortb" data-a="player" data-id="${esc(o.id)}" style="text-decoration:underline">${esc(o.n)}</button></td><td><b>${dec(avg(o.sbN))}</b></td><td>${o.pj}</td><td>${o.wins}</td></tr>`).join('')}</tbody></table></div>
+   <p class="hint">Toca un nombre para ver sus estadísticas.</p>${how('Cómo funciona la liga','<p>Se ordena por la media de puntos Stableford por vuelta, para comparar aunque unos jueguen más que otros.</p><p>Cuentan las vueltas completas de las partidas de puntos. No cuentan los match ni las vueltas en las que alguien abandona. Si mezcláis 9 y 18 hoyos, se pasa todo a la medida más habitual.</p>')}</section>`:'<p class="note">Cuando juguéis partidas, aquí sale la clasificación de la temporada.</p>')}
 function vPlayer(o,y){const per18=v=>o.holes?dec(v/o.holes*18):'–';const pa=i=>o.pp[i][1]?dec(o.pp[i][0]/o.pp[i][1],2):'–';
   return `<header class="hd"><button class="btn ghost sm" data-a="player" data-id="" style="justify-self:start">‹ Liga</button><h1>${esc(o.n)}</h1><p class="lbl">Temporada ${esc(y)} · ${o.pj} vuelta${o.pj===1?'':'s'} en la liga</p></header>
   <div class="kpis"><div class="kpi"><span>Stableford por vuelta${o.L!==18?' (9 h)':''}</span><b>${dec(avg(o.sbN))}</b></div><div class="kpi"><span>Victorias</span><b>${o.wins}</b></div><div class="kpi"><span>Mejor Stableford${o.L!==18?' (9 h)':''}</span><b>${o.sbN.length?dec(Math.max(...o.sbN)):'–'}</b></div></div>
@@ -135,7 +129,7 @@ function vJug(){const js=Object.entries(D.jug).filter(([,j])=>!j.arch).sort((a,b
   return header('Jugadores',`${js.length} en el grupo`)+(S.newJ?vNewJ('jug'):'')+
   (js.length?`<ul class="list">${js.map(([id,j])=>`<li><button class="item" data-a="${ed?'editJ':'noop'}" data-id="${esc(id)}"><b>${esc(j.n)}</b><small>Hándicap ${esc(fmtHi(j.hi))} (${esc(hcpNote(j))}) · ${j.lic?'licencia '+esc(j.lic):'sin licencia'}</small>${ed?'<span class="r"><small>Editar</small></span>':''}</button></li>`).join('')}</ul>`:'<p class="note">Aún no hay jugadores.</p>')+
 
-  (ed&&!S.newJ?`<button class="btn pri big" data-a="newJ">+ Añadir jugador</button>`:'')+`<p class="hint">Para comprobar un hándicap, entra en el jugador y toca «Ver hándicap en la RFEG»: se abre su buscador con la licencia copiada. La RFEG no deja que otras webs lo lean solas, así que el número se pone a mano. Las partidas ya jugadas guardan el que tenían.</p>`}
+  (ed&&!S.newJ?`<button class="btn pri big" data-a="newJ">+ Añadir jugador</button>`:'')+how('Cómo actualizar un hándicap','<p>Entra en el jugador y toca «Ver hándicap en la RFEG»: se abre su buscador con la licencia copiada. La RFEG no deja que otras webs lo lean solas, así que el número se pone a mano.</p><p>Las partidas ya jugadas guardan el hándicap que tenían.</p>')}
 function vAjustes(){const t=cfg(),ed=writable(),dis=ed?'':' disabled';
   const pinCard=`<section class="card"><h2>PIN del grupo</h2>${writable()?`<p class="pinok">✓ Este móvil puede apuntar resultados.</p><button class="btn sm" data-a="pinForget" style="justify-self:start">Olvidar el PIN en este móvil</button>`:`<p class="lbl">Con el PIN, este móvil puede apuntar resultados y cambiar jugadores y ajustes.</p><div class="row"><input class="in" id="pinIn" type="password" autocomplete="off" placeholder="PIN" style="max-width:220px"><button class="btn pri" data-a="pinOk"${S.pinBusy?' disabled':''}>${S.pinBusy?'Comprobando…':'Entrar'}</button></div>${S.pinMsg?`<p class="warn" role="alert">${esc(S.pinMsg)}</p>`:''}`}</section>`;
   return header('Ajustes')+pinCard+`<section class="card"><label class="f">Nombre del grupo<input class="in" data-cf="nombre" value="${esc(t.nombre)}" maxlength="50"${dis}></label>
@@ -151,7 +145,7 @@ function vAjustes(){const t=cfg(),ed=writable(),dis=ed?'':' disabled';
 
 function render(){const y=window.scrollY;const v=S.view;const app=$('#app');
   app.innerHTML=v==='partidas'?(S.form?vNew():S.pid?vPartida():vPartidas()):v==='liga'?vLiga():v==='jugadores'?vJug():vAjustes();
-  $('#tabs').innerHTML=[['partidas','Partidas'],['liga','Liga'],['jugadores','Jugadores'],['ajustes','Ajustes']].map(([k,l])=>`<button data-a="tab" data-v="${k}"${k===v?' aria-current="page"':''}>${l}</button>`).join('');
+  $('#tabs').innerHTML=[['partidas','Partidas'],['liga','Liga'],['jugadores','Jugadores'],['ajustes','Ajustes']].map(([k,l])=>`<button data-a="tab" data-v="${k}"${k===v?' aria-current="page"':''}>${ICO[k]}<span>${l}</span></button>`).join('');
   $('#modal').innerHTML=S.confirm?`<div class="mbox"><div role="dialog" aria-modal="true" aria-label="Confirmar"><p>${esc(S.confirm.t)}</p><div class="row"><button class="btn" data-a="no">Cancelar</button>${S.confirm.ok2?`<button class="btn" data-a="yes2">${esc(S.confirm.ok2)}</button>`:''}<button class="btn danger" data-a="yes">${esc(S.confirm.ok)}</button></div></div></div>`:'';
   if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
   const strip=app.querySelector('.holes'),on=strip&&strip.querySelector('.hc.on');if(on){const a=strip.getBoundingClientRect(),b=on.getBoundingClientRect();strip.scrollLeft+=(b.left+b.width/2)-(a.left+a.width/2)}
@@ -162,3 +156,33 @@ document.addEventListener('pointerdown',()=>{PTR=true},true);
 document.addEventListener('pointerup',()=>{PTR=false;if(PEND){PEND=false;setTimeout(softRender,0)}},true);
 document.addEventListener('pointercancel',()=>{PTR=false},true);
 function softRender(){if(PTR){PEND=true;return}const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&a.closest('#app'))return;render()}
+
+/* ---------- piezas nuevas ---------- */
+/* Resumen de una partida: con las tarjetas cargadas se calcula al momento; si no, el guardado */
+function sumOf(pid){const P=D.part[pid];if(D.cards[pid]){const C=calc(pid);if(C)return summary(C)}return P&&P.sum||null}
+/* Siguiente hoyo por apuntar */
+function nextHole(C){let h=C.H[0];for(let i=0;i<C.H.length;i++){if(C.R.every(r=>r.hs[C.H[i]-1]))h=C.H[Math.min(C.H.length-1,i+1)];else break}return h}
+/* Partida de hoy sin terminar: acceso directo arriba del todo */
+function liveCard(ps){const t=today(),e=ps.find(([id,P])=>P.fecha===t&&!(sumOf(id)||{}).full);if(!e)return '';const[id,P]=e,c=course(P.courseId),C=D.cards[id]?calc(id):null,s=sumOf(id);
+  let lead='';if(s&&s.res&&!s.match){const a=(P.players||[]).map(p=>({p,r:s.res[p.id]})).filter(x=>x.r&&x.r.n);if(a.length){a.sort((x,y)=>s.ptsOk&&y.r.pts!==x.r.pts?y.r.pts-x.r.pts:y.r.sb-x.r.sb);lead=`Va ganando ${esc(a[0].p.n)}`}}
+  const nh=C?nextHole(C):null,started=s&&s.res&&Object.values(s.res).some(r=>r.n);
+  return `<button class="live" data-a="openP" data-id="${esc(id)}"><span class="k">Partida de hoy</span><b>${esc(c?c.name:'Campo')}</b><small>${(P.players||[]).map(p=>esc(p.n)).join(', ')}${lead?' · '+lead:''}</small><span class="go">${started?(nh?`Seguir en el hoyo ${nh}`:'Seguir'):'Empezar a apuntar'} ›</span></button>`}
+/* Fila de un jugador en el hoyo: un toque para apuntar */
+const NAMES={'-3':'albatros','-2':'eagle','-1':'birdie','0':'par','1':'bogey','2':'doble','3':'triple'};
+function pRow(C,r,h,par,ed){const g=gOf(S.pid,r.p.id,h),res=r.hs[h-1],s=r.st[h-1],ab=abOf(S.pid,r.p.id),nm=esc(r.p.n);
+  const vals=[par-1,par,par+1,par+2,par+3].filter(v=>v>=1),out=g!=null&&g!=='X'&&!vals.includes(g),open=out||(S.more&&S.more[r.p.id+'@'+h]);
+  const pick=ed?`<div class="pick" role="group" aria-label="${nm}: golpes en el hoyo ${h}">${vals.map(v=>`<button class="pk${v===par?' par':''}" data-a="gs" data-j="${esc(r.p.id)}" data-v="${v}" aria-pressed="${g===v}" aria-label="${nm}: ${v} golpes (${NAMES[v-par]||''})">${v}<small>${NAMES[v-par]||''}</small></button>`).join('')}<button class="pk rx" data-a="gxr" data-j="${esc(r.p.id)}" aria-pressed="${g==='X'}" aria-label="${nm}: raya">Raya</button></div>`:'';
+  const step=ed&&open?`<div class="stepper mini"><button class="step" data-a="g" data-j="${esc(r.p.id)}" data-v="-1" aria-label="${nm}: un golpe menos">−</button><span class="val${g==null?' mut':''}">${g==null?'–':g==='X'?'X':g}</span><button class="step" data-a="g" data-j="${esc(r.p.id)}" data-v="1" aria-label="${nm}: un golpe más">+</button></div>`:'';
+  const canDel=ed&&g!=null&&!(ab&&h>=ab&&g==='X'&&!(cardsOf(S.pid)[r.p.id].g||{})[h]);
+  return `<div class="prow${ab?' ab':''}"><div class="pname"><b>${nm}</b>${ab?`<span class="abt">Abandonó en el ${ab}</span>`:''}<small>HJ ${esc(fmtHj(r.p.hj))}${s>0?` · recibe <span class="dots" aria-label="${s} golpe${s>1?'s':''}">${'●'.repeat(s)}</span>`:s<0?` · da ${-s}`:''}</small></div>
+   <div class="now" aria-label="${nm}: ${g==null?'sin apuntar':g==='X'?'raya':g+' golpes'}">${g==null?'<b class="mut" style="color:var(--line)">–</b>':g==='X'?'<b class="x">X</b>':`<b>${g}</b>`}${res&&!res.x?`neto ${res.net}`:''}${res?`<small>${[C.match?'':res.stb+' stb',res.pts!=null&&C.rep==='hoyo'?ptsTxt(res.pts)+(res.pts===1?' pt':' pts'):''].filter(Boolean).join(' · ')}</small>`:''}</div>
+   ${pick}
+   <div class="more">${step}
+    ${ed&&!out?`<button class="lnk" data-a="gmore" data-j="${esc(r.p.id)}">${open?'Cerrar':'Otro número'}</button>`:''}${canDel?`<button class="lnk" data-a="gdel" data-j="${esc(r.p.id)}">Borrar</button>`:''}
+    ${ed?(ab?`<button class="lnk" data-a="gab" data-j="${esc(r.p.id)}" data-v="0">Deshacer abandono</button>`:`<button class="lnk" data-a="gab" data-j="${esc(r.p.id)}" data-v="1">Abandona</button>`):''}</div></div>`}
+/* Compartir el resultado (WhatsApp, etc.) */
+const shareBtn=C=>`<button class="btn pri share" data-a="share">Compartir resultado</button>`;
+function shareText(C){const{P,c}=C,L=[];L.push(`⛳ ${cfg().nombre}`);L.push(`${c.name} · ${fdate(P.fecha).replace(/ \d{4}$/,'')} · ${C.nh} hoyos`);
+  if(C.match){const M=C.match,nm=k=>M.one?C.R[k].p.n:pairName(C,k);L.push(`${nm(0)} ${ptsTxt(M.pa)} – ${ptsTxt(M.pb)} ${nm(1)}`);if(M.pa!==M.pb)L.push(`${C.full?'🏆 Gana':'Va ganando'} ${nm(M.pa>M.pb?0:1)}`);else L.push(C.full?'Empate':'Van empatados')}
+  else{C.order.forEach((i,k)=>{const r=C.R[i];L.push(`${k===0&&C.full?'🏆':(k+1)+'.'} ${r.p.n} · ${C.ptsOk?ptsTxt(r.pts)+(r.pts===1?' pt · ':' pts · '):''}${r.sb} stb${r.n?` (${r.br} golpes)`:''}`)});if(!C.full)L.push('(Provisional: faltan hoyos)')}
+  L.push(location.origin+location.pathname+'#p='+encodeURIComponent(C.pid));return L.join('\n')}
