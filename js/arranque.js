@@ -20,4 +20,9 @@ async function boot(){loadCache();{const m=/^#p=(.+)$/.exec(location.hash);if(m)
   db.collection('partidas').onSnapshot(q=>{const P={};q.docs.forEach(d=>{P[d.id]=pending('partidas/'+d.id)&&D.part[d.id]?D.part[d.id]:d.data()});Object.keys(D.part).forEach(id=>{if(pending('partidas/'+id)&&!(Q['partidas/'+id].next||{}).__del)P[id]=D.part[id]});D.part=P;if(!q.metadata.fromCache){ok();LOADED.part=true;migrateV2()}saveCache();softRender()},()=>{});
   db.collection('convocatorias').onSnapshot(q=>{const V={};q.docs.forEach(d=>{V[d.id]=pending('convocatorias/'+d.id)&&D.conv[d.id]?D.conv[d.id]:d.data()});D.conv=V;saveCache();softRender()},()=>{});
   if(S.pid)subCards(S.pid);render()}
+/* Si el móvil tiene guardada una versión vieja de la página, se carga sola la nueva */
+function freshCheck(){try{const mine=[...document.scripts].map(x=>/\?v=(\d+)/.exec(x.src)).find(Boolean);if(!mine)return;
+  fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=/\?v=(\d+)/.exec(t);
+    if(m&&m[1]>mine[1]&&sessionStorage.getItem('sab:upd')!==m[1]){sessionStorage.setItem('sab:upd',m[1]);location.replace(location.pathname+'?v='+m[1]+location.hash)}}).catch(()=>{})}catch(e){}}
+freshCheck();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')freshCheck()});
 boot();
