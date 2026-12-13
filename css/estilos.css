@@ -138,3 +138,14 @@ details.how summary::before{content:"ⓘ ";}details.how[open] summary{margin-bot
 .medal.m1{background:var(--gold);color:var(--card)}
 .share{width:100%}
 .prow .now small{display:block;font:500 13.5px var(--body);color:var(--mut);margin-top:2px}.prow .more{font-size:14.5px;gap:4px 16px}.prow .more:empty{display:none}
+/* Juegos, premios, rondas, convocatoria */
+.gm{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:15.5px;margin:0}.gm>*+*{margin-top:8px}.gm b{color:var(--ink)}
+.gm.lobo .chips .chip{min-height:44px}
+.segs{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px}.segs li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:15.5px}.segs li span{color:var(--mut)}
+.rds{grid-column:1/-1;display:grid;gap:8px}.rdt{display:inline-flex;align-items:center;gap:6px;justify-self:start;background:var(--warnbg);border:1px solid var(--warnln);border-radius:999px;padding:3px 4px 3px 10px;font-size:14.5px;font-weight:600}
+.rdt .x{border:0;background:none;color:var(--mut);font-size:15px;min-width:30px;min-height:30px;cursor:pointer;border-radius:50%}
+.chip.sm{min-height:40px;padding:6px 12px;font-size:14.5px}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.groups .pair span{font-weight:600}
+ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:8px}ul.plain li{border-top:1px solid var(--line);padding-top:8px}ul.plain li:first-child{border-top:0;padding-top:0}
+.recs{list-style:none;margin:0;padding:0;display:grid;gap:0}.recs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.recs li:first-child{border-top:0}.recs li span{color:var(--mut)}.recs li b{text-align:right;font-weight:600}
+.conv h2{font-size:20px}

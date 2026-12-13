@@ -15,7 +15,7 @@ const parOf=c=>c.holes.reduce((a,h)=>a+h.par,0);
 const DEF_CFG={nombre:'Golf de los sábados',pct:100,rep:'hoyo',med:'neto',tabla:{'3':[4,2,0]}};
 
 /* ---------- datos ---------- */
-const D={cfg:null,jug:{},part:{},cards:{}};
+const D={cfg:null,jug:{},part:{},cards:{},conv:{}};
 const S={view:'partidas',pid:null,ptab:'hoyo',hole:1,form:null,season:null,sort:'pts',player:null,editJ:null,newJ:null,confirm:null,pedit:false};
 let db=null,store=null,canWrite=false,readOnly=false,sync='local',loading=true;
 const cfg=()=>Object.assign({},DEF_CFG,D.cfg||{});

@@ -3,7 +3,7 @@
 /* ---------- acciones ---------- */
 function newForm(){const last=Object.values(D.part).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0];const cid=last&&course(last.courseId)?last.courseId:COURSES[0].id;const c=course(cid);
   const tee=last&&c.tees.some(t=>t.name===last.tee)?last.tee:(c.tees.find(t=>t.name==='Amarillas')||c.tees[0]).name;return{fecha:today(),courseId:cid,tee,nine:last?(last.nine||'18'):'ida',players:[]}}
-function addFormPlayer(id){const j=D.jug[id];if(!j)return;const F=S.form;if(F.players.some(p=>p.id===id))return;F.players.push({id,n:j.n,hi:j.hi??null,sx:j.sx||'M',tee:j.tee&&course(F.courseId).tees.some(t=>t.name===j.tee)?j.tee:F.tee,hjMan:null})}
+function addFormPlayer(id,F0){const j=D.jug[id];if(!j)return;const F=F0||S.form;if(F.players.some(p=>p.id===id))return;F.players.push({id,n:j.n,hi:j.hi??null,sx:j.sx||'M',tee:j.tee&&course(F.courseId).tees.some(t=>t.name===j.tee)?j.tee:F.tee,hjMan:null})}
 function setScore(jid,delta){const P=D.part[S.pid];if(!P)return;const c=course(P.courseId),h=S.hole,par=c.holes[h-1].par;
   const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[jid]||(cs[jid]={g:{}});cd.g=Object.assign({},cd.g);let g=cd.g[h];
   if(g==null||g==='X')g=delta>0?par:par-1;else g=Math.max(1,Math.min(15,g+delta));cd.g[h]=g;cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${jid}`,cardDoc(cd))}
@@ -22,13 +22,7 @@ function act(a,d){switch(a){
     const hi=parseNum(J.hi);const j=Object.assign({},prev,{n,hi,sx:J.sx==='F'?'F':'M',lic:(J.lic||'').trim().toUpperCase()||null,updatedAt:Date.now()},prev.hi!==hi||!prev.hiAt?{hiAt:today(),hiSrc:'manual',hiChk:null}:{});D.jug[id]=j;put('jugadores/'+id,j);
     if(d.ctx==='np'&&S.form)addFormPlayer(id);S.newJ=null;S.editJ=null;break}
   case 'archJ':S.confirm={t:'¿Quitar a este jugador del grupo? Sus partidas jugadas se mantienen.',ok:'Quitar',a:'archJ2',id:S.editJ};break;
-  case 'createP':{const F=S.form,c=course(F.courseId),t=cfg();if(!F.players.length)return;const id=F.fecha.replace(/-/g,'')+'-'+uid().slice(-5);
-    const P={fecha:F.fecha,courseId:F.courseId,tee:F.tee,pct:t.pct,rep:t.rep,med:t.med,tabla:t.tabla,creada:Date.now(),
-      ...(F.mode==='match1'&&F.players.length===2?{mode:'match1'}:{}),...(F.mode==='match'&&pairsOk(F)?{mode:'match',pairs:[1,2].map(k=>F.players.filter(p=>pairOf(F,p.id)===k).map(p=>p.id))}:{}),
-      nine:F.nine==='18'?null:F.nine,players:F.players.map(p=>({id:p.id,n:p.n,hi:p.hi,sx:p.sx,tee:p.tee,hj:p.hjMan!=null?p.hjMan:hjCalc(p.hi,c,p.tee,p.sx,t.pct)}))};
-    D.part[id]=P;D.cards[id]={};put('partidas/'+id,P);
-    F.players.forEach(p=>{const j=D.jug[p.id];if(j&&(j.hi!==p.hi||j.tee!==p.tee)){const nj=Object.assign({},j,{hi:p.hi,tee:p.tee,updatedAt:Date.now()},j.hi!==p.hi?{hiAt:today(),hiSrc:'manual',hiChk:null}:{});D.jug[p.id]=nj;put('jugadores/'+p.id,nj)}});
-    S.form=null;openP(id);return}
+  case 'createP':{const F=S.form;if(!F.players.length||!modeOk(F))return;const id=createFromForm(F);S.form=null;openP(id);return}
   case 'openP':S.view='partidas';S.player=null;openP(d.id);return;
   case 'back':S.pid=null;S.pedit=false;render();window.scrollTo(0,0);return;
   case 'ptab':S.ptab=d.v;render();window.scrollTo(0,0);return;
@@ -36,6 +30,16 @@ function act(a,d){switch(a){
   case 'hole2':S.hole=+d.n;S.ptab='hoyo';render();window.scrollTo(0,0);return;
   case 'g':if(!writable())return;setScore(d.j,Number(d.v));break;
   case 'gs':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.g=Object.assign({},cd.g);cd.g[S.hole]=Number(d.v);cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));break}
+  case 'xset':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const X=Object.assign({},cs._x||{});const m=Object.assign({},X[d.k]||{});
+    if(m[S.hole]===d.v)delete m[S.hole];else m[S.hole]=d.v;X[d.k]=m;X.updatedAt=Date.now();cs._x=X;put(`partidas/${S.pid}/tarjetas/_x`,X);break}
+  case 'rdOpen':{const k=d.j+'@'+S.hole;S.rdOpen=S.rdOpen===k?null:k;break}
+  case 'rdAdd':{if(!writable())return;const cs=D.cards[S.pid]||(D.cards[S.pid]={});const cd=cs[d.j]||(cs[d.j]={g:{}});cd.rd=Object.assign({},cd.rd);cd.rd[S.hole]=[...(cd.rd[S.hole]||[]),d.v];cd.updatedAt=Date.now();S.rdOpen=null;put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));toast('🍺 Ronda apuntada');break}
+  case 'rdDel':{if(!writable())return;const cd=(D.cards[S.pid]||{})[d.j];if(!cd||!cd.rd)return;cd.rd=Object.assign({},cd.rd);const a=(cd.rd[S.hole]||[]).slice();a.splice(+d.i,1);if(a.length)cd.rd[S.hole]=a;else delete cd.rd[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${d.j}`,cardDoc(cd));break}
+  case 'exTog':{const F=S.form;F.ex=Object.assign({},F.ex);F.ex[d.v]=!F.ex[d.v];break}
+  case 'cvTog':{if(!writable())return;const f=nextSat();D.conv=D.conv||{};const cv=Object.assign({fecha:f},D.conv[f]||{});cv.va=Object.assign({},cv.va);cv.va[d.id]=!cv.va[d.id];cv.updatedAt=Date.now();D.conv[f]=cv;put('convocatorias/'+f,cv);S.cvG=null;break}
+  case 'cvMake':{const f=nextSat(),va=((D.conv||{})[f]||{}).va||{};const ids=Object.keys(va).filter(id=>va[id]&&D.jug[id]&&!D.jug[id].arch);if(ids.length<2)return;S.cvG=makeGroups(ids,d.v==='1');break}
+  case 'cvClose':S.cvG=null;break;
+  case 'cvCreate':{if(!writable()||!S.cvG)return;const f=nextSat();S.cvG.forEach((g,k)=>{const F=newForm();F.fecha=f;g.forEach(id=>addFormPlayer(id,F));createFromForm(F,k)});S.cvG=null;toast('Partidas creadas para el '+shortD(f));break}
   case 'gmore':{S.more=S.more||{};const k=d.j+'@'+S.hole;S.more[k]=!S.more[k];break}
   case 'theme':setTheme(themeNow()==='club'?'sol':'club');break;
   case 'share':{const C=calc(S.pid);if(!C)return;const t=shareText(C);
@@ -58,7 +62,7 @@ function act(a,d){switch(a){
   case 'yes2':{const C=S.confirm;S.confirm=null;if(C&&C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g);delete cd.g[S.hole];cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,cardDoc(cd))}break}
   case 'yes':{const C=S.confirm;S.confirm=null;if(!C)break;
     if(C.a==='archJ2'){const j=D.jug[C.id];if(j){const nj=Object.assign({},j,{arch:true,updatedAt:Date.now()});D.jug[C.id]=nj;put('jugadores/'+C.id,nj)}S.newJ=null;S.editJ=null}
-    else if(C.a==='delP2'){const P=D.part[C.id];if(P)(P.players||[]).forEach(p=>del(`partidas/${C.id}/tarjetas/${p.id}`));delete D.part[C.id];delete D.cards[C.id];del('partidas/'+C.id);S.pid=null;S.pedit=false}
+    else if(C.a==='delP2'){const P=D.part[C.id];if(P){(P.players||[]).forEach(p=>del(`partidas/${C.id}/tarjetas/${p.id}`));if((D.cards[C.id]||{})._x)del(`partidas/${C.id}/tarjetas/_x`)}delete D.part[C.id];delete D.cards[C.id];del('partidas/'+C.id);S.pid=null;S.pedit=false}
     else if(C.a==='gx2'){const cd=D.cards[S.pid][C.j];cd.g=Object.assign({},cd.g,{[S.hole]:'X'});cd.updatedAt=Date.now();put(`partidas/${S.pid}/tarjetas/${C.j}`,cardDoc(cd))}
     break}
   case 'noop':return;
@@ -80,8 +84,17 @@ function act(a,d){switch(a){
   case 'backup':{const blob=new Blob([JSON.stringify({app:'golf-sabados',exportada:new Date().toISOString(),config:D.cfg,jugadores:D.jug,partidas:D.part,tarjetas:D.cards},null,1)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='golf-sabados-copia-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}
   default:return}
   render()}
+/* Crea una partida con lo que hay en el formulario (también desde la convocatoria) */
+function createFromForm(F,k){const c=course(F.courseId),t=cfg(),m=F.mode||'puntos',n=F.players.length;const id=F.fecha.replace(/-/g,'')+'-'+uid().slice(-4)+(k!=null?k:'');
+  const P={fecha:F.fecha,courseId:F.courseId,tee:F.tee,pct:t.pct,rep:t.rep,med:t.med,tabla:t.tabla,creada:Date.now()+(k||0),
+    ...(m!=='puntos'&&MODE_INFO[m].ok(n)?{mode:m}:{}),...(needPairs(m,n)&&pairsOk(F)?{pairs:[1,2].map(k=>F.players.filter(p=>pairOf(F,p.id)===k).map(p=>p.id))}:{}),
+    ...(F.ex&&Object.values(F.ex).some(Boolean)?{ex:Object.assign({},F.ex)}:{}),
+    nine:F.nine==='18'?null:F.nine,players:F.players.map(p=>({id:p.id,n:p.n,hi:p.hi,sx:p.sx,tee:p.tee,hj:p.hjMan!=null?p.hjMan:hjCalc(p.hi,c,p.tee,p.sx,t.pct)}))};
+  D.part[id]=P;D.cards[id]={};put('partidas/'+id,P);
+  F.players.forEach(p=>{const j=D.jug[p.id];if(j&&(j.hi!==p.hi||j.tee!==p.tee)){const nj=Object.assign({},j,{hi:p.hi,tee:p.tee,updatedAt:Date.now()},j.hi!==p.hi?{hiAt:today(),hiSrc:'manual',hiChk:null}:{});D.jug[p.id]=nj;put('jugadores/'+p.id,nj)}});
+  return id}
 function openP(id){S.pid=id;S.ptab='hoyo';S.pedit=false;const C=calc(id);if(C)S.hole=nextHole(C);if(C&&C.full)S.ptab='res';subCards(id);render();window.scrollTo(0,0)}
-const cardDoc=cd=>Object.assign({g:cd.g,updatedAt:cd.updatedAt},cd.ab?{ab:cd.ab}:{});
+const cardDoc=cd=>Object.assign({g:cd.g,updatedAt:cd.updatedAt},cd.ab?{ab:cd.ab}:{},cd.rd&&Object.keys(cd.rd).length?{rd:cd.rd}:{});
 function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),3500)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
   act(b.dataset.a,b.dataset)});

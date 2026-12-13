@@ -18,5 +18,6 @@ async function boot(){loadCache();{const m=/^#p=(.+)$/.exec(location.hash);if(m)
   db.doc('config/grupo').onSnapshot(s=>{if(!pending('config/grupo'))D.cfg=s.exists?s.data():null;if(!s.metadata.fromCache){ok();LOADED.cfg=true;migrateV2()}saveCache();softRender()},()=>{});
   db.collection('jugadores').onSnapshot(q=>{const J={};q.docs.forEach(d=>{J[d.id]=pending('jugadores/'+d.id)&&D.jug[d.id]?D.jug[d.id]:d.data()});Object.keys(D.jug).forEach(id=>{if(pending('jugadores/'+id))J[id]=D.jug[id]});D.jug=J;if(!q.metadata.fromCache)ok();saveCache();softRender()},()=>{});
   db.collection('partidas').onSnapshot(q=>{const P={};q.docs.forEach(d=>{P[d.id]=pending('partidas/'+d.id)&&D.part[d.id]?D.part[d.id]:d.data()});Object.keys(D.part).forEach(id=>{if(pending('partidas/'+id)&&!(Q['partidas/'+id].next||{}).__del)P[id]=D.part[id]});D.part=P;if(!q.metadata.fromCache){ok();LOADED.part=true;migrateV2()}saveCache();softRender()},()=>{});
+  db.collection('convocatorias').onSnapshot(q=>{const V={};q.docs.forEach(d=>{V[d.id]=pending('convocatorias/'+d.id)&&D.conv[d.id]?D.conv[d.id]:d.data()});D.conv=V;saveCache();softRender()},()=>{});
   if(S.pid)subCards(S.pid);render()}
 boot();
