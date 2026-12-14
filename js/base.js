@@ -22,16 +22,22 @@ const cfg=()=>Object.assign({},DEF_CFG,D.cfg||{});
 function loadCache(){try{const c=JSON.parse(localStorage.getItem('sabados:cache')||'null');if(c){Object.assign(D,c)}}catch(e){}}
 let cacheT=null;function saveCache(){clearTimeout(cacheT);cacheT=setTimeout(()=>{try{localStorage.setItem('sabados:cache',JSON.stringify(D))}catch(e){}},300)}
 const Q={};
-function put(path,data){saveCache();if(!db)return;const q=Q[path]||(Q[path]={busy:false,next:null,t:null});q.next=data;clearTimeout(q.t);q.t=setTimeout(()=>flush(path),path.includes('/tarjetas/')?500:0)}
-const pending=path=>{const q=Q[path];return !!(q&&(q.busy||q.next))};
+/* Bandeja de salida guardada en el móvil: lo apuntado que aún no ha llegado a la base de datos.
+   Sobrevive aunque se cierre la página o se caiga la conexión, y se sube sola al volver. */
+const OUTK='sabados:out';let OUT={};try{OUT=JSON.parse(localStorage.getItem(OUTK)||'{}')||{}}catch(e){OUT={}}
+function saveOut(){try{localStorage.setItem(OUTK,JSON.stringify(OUT))}catch(e){}}
+const outN=()=>Object.keys(OUT).length;
+function flushOut(){if(!db)return;Object.keys(OUT).forEach(path=>{const q=Q[path]||(Q[path]={busy:false,next:null,t:null});if(!q.busy&&!q.next){q.next=OUT[path];flush(path)}})}
+function put(path,data){saveCache();OUT[path]=data;saveOut();if(!db)return;const q=Q[path]||(Q[path]={busy:false,next:null,t:null});q.next=data;clearTimeout(q.t);q.t=setTimeout(()=>flush(path),path.includes('/tarjetas/')?500:0)}
+const pending=path=>{const q=Q[path];return !!(q&&(q.busy||q.next))||OUT[path]!==undefined};
 async function flush(path){const q=Q[path];if(!q||q.busy||!q.next)return;const data=q.next;q.next=null;q.busy=true;
-  try{if(data.__del)await db.doc(path).delete();else await db.doc(path).set(data);setSync('ok')}
+  try{if(data.__del)await db.doc(path).delete();else await db.doc(path).set(data);if(!q.next&&OUT[path]===data){delete OUT[path];saveOut()}setSync(outN()?sync:'ok')}
   catch(e){q.busy=false;if(e&&e.code==='invalid_argument'){readOnly=true;canWrite=false;if(store)store.pin.clear();S.pinMsg='El PIN guardado ya no vale. Escribe el PIN nuevo del grupo.';setSync('ro');render();return}
     if(!q.next)q.next=data;setSync('err');setTimeout(()=>flush(path),5000);return}
   q.busy=false;if(q.next)flush(path)}
-function del(path){if(!db){saveCache();return}const q=Q[path]||(Q[path]={busy:false,next:null,t:null});q.next={__del:1};flush(path)}
+function del(path){OUT[path]={__del:1};saveOut();if(!db){saveCache();return}const q=Q[path]||(Q[path]={busy:false,next:null,t:null});q.next=OUT[path];flush(path)}
 function setSync(s){if(sync===s)return;sync=s;const e=$('#sync');if(e)e.textContent=syncTxt()}
-const syncTxt=()=>({ok:'Guardado para todo el grupo',err:'Sin conexión: se guardará al volver la cobertura',ro:'Solo para mirar',local:'Guardado solo en este móvil',wait:'Conectando…'}[sync]||'');
+const syncTxt=()=>({ok:'Guardado para todo el grupo',err:'Sin conexión: guardado en el móvil, se sube al volver la cobertura',ro:'Solo para mirar',local:'Guardado solo en este móvil',wait:'Conectando…'}[sync]||'');
 const writable=()=>!readOnly&&canWrite===true;
 
 /* ---------- aspecto: modo sol (claro) o club (oscuro) ---------- */
